@@ -1,0 +1,180 @@
+import SwiftUI
+import AppKit
+import ArcDockCore
+
+struct ContentView: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @AppStorage(LanguageSettings.key) private var language = LanguageSettings.current.rawValue
+    let geometry: CircularDockGeometry
+    @ObservedObject var scrollModel: DockScrollModel
+    let onToolPresentationChange: (Bool) -> Void
+    let onToolUIVisibilityChange: (Bool) -> Void
+    let onToolPreviewChange: (Bool) -> Void
+    @State private var hasScreenshotPreview = false
+    @State private var hasClipboardPreview = false
+    @AppStorage(ScreenshotPreviewSettings.heightKey)
+    private var screenshotPreviewHeight = ScreenshotPreviewSettings.defaultHeight
+    @AppStorage(ScreenshotPreviewSettings.widthKey)
+    private var screenshotPreviewWidth = ScreenshotPreviewSettings.defaultWidth
+    @AppStorage(ClipboardPreviewSettings.heightKey)
+    private var clipboardPreviewHeight = ClipboardPreviewSettings.defaultHeight
+    @AppStorage(ClipboardPreviewSettings.widthKey)
+    private var clipboardPreviewWidth = ClipboardPreviewSettings.defaultWidth
+
+    init(
+        geometry: CircularDockGeometry,
+        scrollModel: DockScrollModel,
+        onToolPresentationChange: @escaping (Bool) -> Void = { _ in },
+        onToolUIVisibilityChange: @escaping (Bool) -> Void = { _ in },
+        onToolPreviewChange: @escaping (Bool) -> Void = { _ in }
+    ) {
+        self.geometry = geometry
+        self.scrollModel = scrollModel
+        self.onToolPresentationChange = onToolPresentationChange
+        self.onToolUIVisibilityChange = onToolUIVisibilityChange
+        self.onToolPreviewChange = onToolPreviewChange
+    }
+
+    var body: some View {
+        let _ = language
+        let activeTool = scrollModel.activeToolID
+        Group {
+            if let activeTool,
+               let tool = CircularDockItem.referenceItems.first(where: { $0.id == activeTool }) {
+                ToolHost(
+                    toolID: tool.id,
+                    close: scrollModel.closeTool,
+                    setToolUIVisible: onToolUIVisibilityChange,
+                    setToolPreviewVisible: { isVisible in
+                        if tool.id == "2" {
+                            hasScreenshotPreview = isVisible
+                        } else if tool.id == "3" {
+                            hasClipboardPreview = isVisible
+                        }
+                    }
+                )
+            } else {
+                ZStack {
+                    Circle()
+                        .fill(Color.black.opacity(NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency ? 1 : 0.76))
+                        .overlay(Circle().stroke(Color.white.opacity(NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast ? 0.5 : 0.12), lineWidth: NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast ? 2 : 1))
+                        .frame(width: geometry.radius * 2, height: geometry.radius * 2)
+                        .position(x: geometry.radius, y: geometry.radius)
+
+                    ForEach(CircularDockItem.referenceItems) { item in
+                        let isSelected = scrollModel.highlightedItemID == item.id
+                        OrbitAnchorLayout(
+                            geometry: geometry,
+                            angle: item.angle + scrollModel.rotationAngle
+                        ) {
+                            Button {
+                                scrollModel.click(item.id)
+                            } label: {
+                                itemView(item, isSelected: isSelected)
+                            }
+                                .buttonStyle(.plain)
+                                .onHover { inside in scrollModel.hover(inside ? item.id : nil) }
+                                .accessibilityLabel(localizedDockTitle(item))
+                                .accessibilityValue(isSelected ? L10n.tr("Selected") : L10n.tr("Not selected"))
+                                .accessibilityHint(L10n.tr("Opens the selected tool"))
+                                .accessibilityAddTraits(isSelected ? .isSelected : [])
+                                .focusable()
+                        }
+                    }
+                }
+            }
+        }
+        .frame(
+            width: activeTool == nil ? geometry.visibleDepth : (activeTool == "2" ? screenshotPreviewWidth : (activeTool == "3" ? clipboardPreviewWidth : 380)),
+            height: activeTool == nil ? geometry.radius * 2 : (activeTool == "2" && hasScreenshotPreview ? screenshotPreviewHeight + 250 : (activeTool == "3" && hasClipboardPreview ? clipboardPreviewHeight + 100 : 300))
+        )
+        .clipped()
+        .onChange(of: reduceMotion) { scrollModel.setReduceMotion($0) }
+        .onAppear { scrollModel.setReduceMotion(reduceMotion) }
+        .onChange(of: activeTool != nil) { isActive in
+            onToolPresentationChange(isActive)
+        }
+        .onChange(of: hasScreenshotPreview) { isVisible in
+            if activeTool == "2" {
+                onToolPreviewChange(isVisible)
+            }
+        }
+        .onChange(of: screenshotPreviewHeight) { _ in
+            if activeTool == "2" && hasScreenshotPreview {
+                onToolPreviewChange(true)
+            }
+        }
+        .onChange(of: screenshotPreviewWidth) { _ in
+            if activeTool == "2" {
+                onToolPreviewChange(hasScreenshotPreview)
+            }
+        }
+        .onChange(of: hasClipboardPreview) { isVisible in
+            if activeTool == "3" {
+                onToolPreviewChange(isVisible)
+            }
+        }
+        .onChange(of: clipboardPreviewHeight) { _ in
+            if activeTool == "3" && hasClipboardPreview {
+                onToolPreviewChange(true)
+            }
+        }
+        .onChange(of: clipboardPreviewWidth) { _ in
+            if activeTool == "3" {
+                onToolPreviewChange(hasClipboardPreview)
+            }
+        }
+        .onChange(of: activeTool) { toolID in
+            if toolID != "2" {
+                hasScreenshotPreview = false
+            }
+            if toolID != "3" {
+                hasClipboardPreview = false
+            }
+        }
+    }
+
+    private func itemView(_ item: CircularDockItem, isSelected: Bool) -> some View {
+        HStack(spacing: isSelected ? 8 : 10) {
+            Image(systemName: item.symbol)
+                .font(.system(size: isSelected ? 24 : 17, weight: isSelected ? .semibold : .regular))
+            Text(localizedDockTitle(item))
+                .font(.system(size: isSelected ? 18 : 14, weight: isSelected ? .semibold : .medium))
+                .fixedSize()
+        }
+        .foregroundStyle(Color.white.opacity(isSelected ? 1 : (NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast ? 0.78 : 0.48)))
+        .scaleEffect(isSelected ? 1 : 0.88)
+        .accessibilityElement(children: .combine)
+    }
+
+    private func localizedDockTitle(_ item: CircularDockItem) -> String {
+        switch item.id {
+        case "1": return L10n.tr("Eyedropper")
+        case "2": return L10n.tr("Screenshot")
+        case "3": return L10n.tr("Clipboard")
+        default: return item.title
+        }
+    }
+}
+
+private struct OrbitAnchorLayout: Layout {
+    let geometry: CircularDockGeometry
+    let angle: Double
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        CGSize(
+            width: proposal.width ?? geometry.visibleDepth,
+            height: proposal.height ?? geometry.radius * 2
+        )
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard let subview = subviews.first else { return }
+        let anchor = geometry.itemPoint(angle: angle, in: bounds.size)
+        subview.place(
+            at: CGPoint(x: bounds.minX + anchor.x, y: bounds.minY + anchor.y),
+            anchor: .leading,
+            proposal: .unspecified
+        )
+    }
+}
