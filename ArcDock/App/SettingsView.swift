@@ -144,7 +144,7 @@ struct SettingsView: View {
         case .scrollRotation:
             ScrollRotationSettingsView()
         case nil:
-            Text(L10n.tr("Select a settings category."))
+            Text(L10n.tr("Select a category."))
                 .foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
@@ -202,7 +202,7 @@ private struct GeneralSettingsView: View {
             }
 
             Section(L10n.tr("Tool Panel Interaction")) {
-                Toggle(L10n.tr("Run an item after clicking to move to it"), isOn: $activateClickedItemAfterSnap)
+                Toggle(L10n.tr("Run an item when clicking to select it"), isOn: $activateClickedItemAfterSnap)
             }
 
             Section(L10n.tr("Startup")) {

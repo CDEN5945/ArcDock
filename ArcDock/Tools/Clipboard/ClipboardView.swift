@@ -43,9 +43,9 @@ struct ClipboardView: View {
 
             if service.isEmpty {
                 VStack(spacing: 8) {
-                    Label(L10n.tr("Clipboard Is Empty"), systemImage: "clipboard")
+                    Label(L10n.tr("Clipboard is Empty"), systemImage: "clipboard")
                         .font(.headline)
-                    Text(L10n.tr("Copy text or an image, then refresh to view it here."))
+                    Text(L10n.tr("Copy text or an image, then refresh to see it here."))
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)

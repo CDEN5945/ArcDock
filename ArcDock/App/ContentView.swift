@@ -76,7 +76,7 @@ struct ContentView: View {
                                 .onHover { inside in scrollModel.hover(inside ? item.id : nil) }
                                 .accessibilityLabel(localizedDockTitle(item))
                                 .accessibilityValue(isSelected ? L10n.tr("Selected") : L10n.tr("Not selected"))
-                                .accessibilityHint(L10n.tr("Opens the selected tool"))
+                                .accessibilityHint(L10n.tr("Open the selected tool"))
                                 .accessibilityAddTraits(isSelected ? .isSelected : [])
                                 .focusable()
                         }

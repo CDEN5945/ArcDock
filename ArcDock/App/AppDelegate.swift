@@ -97,7 +97,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         let alert = NSAlert()
         alert.messageText = L10n.tr("Quit ArcDock?")
-        alert.informativeText = L10n.tr("ArcDock will stop running.")
+        alert.informativeText = L10n.tr("ArcDock will stop running, and you won’t be able to use its tools.")
         alert.alertStyle = .warning
         alert.addButton(withTitle: L10n.tr("Quit"))
         alert.addButton(withTitle: L10n.tr("Cancel"))

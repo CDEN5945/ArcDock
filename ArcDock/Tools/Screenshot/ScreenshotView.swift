@@ -34,7 +34,7 @@ private final class ScreenshotService: ObservableObject {
         } catch {
             isCapturing = false
             onFinish()
-            errorMessage = L10n.format("Could not start screen capture: %@", error.localizedDescription)
+            errorMessage = L10n.format("Could Not Start Screen Capture: %@", error.localizedDescription)
         }
     }
 
@@ -52,7 +52,7 @@ private final class ScreenshotService: ObservableObject {
         do {
             try png.write(to: url)
         } catch {
-            errorMessage = L10n.format("Could not save screenshot: %@", error.localizedDescription)
+            errorMessage = L10n.format("Could Not Save Screenshot: %@", error.localizedDescription)
         }
     }
 }
@@ -79,7 +79,7 @@ struct ScreenshotView: View {
             Text(L10n.tr("Select an area of the screen to capture. The screenshot is copied to the clipboard."))
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
-            Text(L10n.tr("If macOS asks, allow ArcDock to record the screen in System Settings."))
+            Text(L10n.tr("If prompted, allow ArcDock to record your screen in System Settings."))
                 .font(.caption)
                 .foregroundStyle(.tertiary)
 
