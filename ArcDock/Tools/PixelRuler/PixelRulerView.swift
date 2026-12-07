@@ -12,186 +12,325 @@ private final class PixelRulerService: ObservableObject {
 
     func beginSelection(setToolUIVisible: @escaping (Bool) -> Void) {
         guard !isSelecting else { return }
-        guard CGPreflightScreenCaptureAccess() else {
-            CGRequestScreenCaptureAccess()
-            errorMessage = L10n.tr("Allow Screen Recording Permission for Pixel Ruler.")
-            return
-        }
-        guard let screen = NSScreen.screens.first(where: { $0.frame.contains(NSEvent.mouseLocation) }),
-              let displayNumber = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber else {
-            errorMessage = L10n.tr("Could Not Capture Screen for Pixel Ruler.")
+        guard let screen = NSScreen.screens.first(where: { $0.frame.contains(NSEvent.mouseLocation) }) else {
+            errorMessage = L10n.tr("Could Not Find Display for Pixel Ruler.")
             return
         }
 
         isSelecting = true
         copied = false
         setToolUIVisible(false)
-        DispatchQueue.main.async { [weak self] in
-            guard let self else { return }
-            guard let image = CGDisplayCreateImage(CGDirectDisplayID(displayNumber.uint32Value)) else {
-                self.isSelecting = false
-                self.errorMessage = L10n.tr("Could Not Capture Screen for Pixel Ruler.")
-                setToolUIVisible(true)
-                return
-            }
 
-            let panel = NSPanel(
-                contentRect: screen.frame,
-                styleMask: [.borderless, .nonactivatingPanel],
-                backing: .buffered,
-                defer: false
+        let panel = PixelRulerSelectionPanel(
+            contentRect: screen.frame,
+            styleMask: [.borderless, .nonactivatingPanel],
+            backing: .buffered,
+            defer: false
+        )
+        panel.level = .screenSaver
+        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        panel.hasShadow = false
+        panel.acceptsMouseMovedEvents = true
+        panel.ignoresMouseEvents = false
+        let inputModel = PixelRulerInputModel(
+            displayScale: screen.backingScaleFactor,
+            onComplete: { [weak self, weak panel] measurement in
+                panel?.orderOut(nil)
+                self?.selectionPanel = nil
+                self?.measurement = measurement
+                self?.isSelecting = false
+                setToolUIVisible(true)
+            },
+            onCancel: { [weak self, weak panel] in
+                panel?.orderOut(nil)
+                self?.selectionPanel = nil
+                self?.isSelecting = false
+                setToolUIVisible(true)
+            }
+        )
+        let inputView = PixelRulerInputView(
+            frame: CGRect(origin: .zero, size: screen.frame.size),
+            model: inputModel
+        )
+        panel.contentView = inputView
+        selectionPanel = panel
+        panel.makeKeyAndOrderFront(nil)
+        let becameFirstResponder = panel.makeFirstResponder(inputView)
+        DispatchQueue.main.async { [weak panel, weak inputView] in
+            NSLog(
+                "[PixelRuler] panel visible=\(panel?.isVisible ?? false) key=\(panel?.isKeyWindow ?? false) " +
+                    "firstResponderSet=\(becameFirstResponder) firstResponderIsInput=\(panel?.firstResponder === inputView) " +
+                    "frame=\(String(describing: panel?.frame)) content=\(String(describing: panel?.contentView?.frame)) " +
+                    "host=\(String(describing: inputView?.frame))"
             )
-            panel.level = .screenSaver
-            panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
-            panel.isOpaque = false
-            panel.backgroundColor = .clear
-            panel.hasShadow = false
-            panel.acceptsMouseMovedEvents = true
-            panel.contentView = NSHostingView(rootView: PixelRulerSelectionView(
-                image: image,
-                screenFrame: screen.frame,
-                onComplete: { [weak self, weak panel] width, height in
-                    panel?.orderOut(nil)
-                    self?.selectionPanel = nil
-                    self?.measurement = "\(width)x\(height)"
-                    self?.isSelecting = false
-                    setToolUIVisible(true)
-                },
-                onCancel: { [weak self, weak panel] in
-                    panel?.orderOut(nil)
-                    self?.selectionPanel = nil
-                    self?.isSelecting = false
-                    setToolUIVisible(true)
-                }
-            ))
-            self.selectionPanel = panel
-            panel.orderFrontRegardless()
         }
     }
 
     func copyMeasurement() {
         guard let measurement else { return }
         NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(measurement, forType: .string)
+        guard NSPasteboard.general.setString(measurement, forType: .string) else {
+            errorMessage = L10n.tr("Could Not Copy Pixel Dimensions.")
+            return
+        }
         copied = true
     }
 }
 
-private struct PixelRulerSelectionView: View {
-    let image: CGImage
-    let screenFrame: CGRect
-    let onComplete: (Int, Int) -> Void
+private final class PixelRulerSelectionPanel: NSPanel {
+    override var canBecomeKey: Bool { true }
+    override var canBecomeMain: Bool { false }
+}
+
+@MainActor
+private final class PixelRulerInputModel: ObservableObject {
+    @Published private(set) var selectionRect: CGRect?
+
+    let displayScale: CGFloat
+    let onComplete: (String) -> Void
     let onCancel: () -> Void
 
-    @State private var startPoint: CGPoint?
-    @State private var currentPoint: CGPoint?
+    private var startPoint: CGPoint?
 
-    private var pixelsPerPointX: CGFloat { CGFloat(image.width) / screenFrame.width }
-    private var pixelsPerPointY: CGFloat { CGFloat(image.height) / screenFrame.height }
+    init(displayScale: CGFloat, onComplete: @escaping (String) -> Void, onCancel: @escaping () -> Void) {
+        self.displayScale = displayScale
+        self.onComplete = onComplete
+        self.onCancel = onCancel
+    }
+
+    func begin(at point: CGPoint) {
+        startPoint = point
+        selectionRect = CGRect(origin: point, size: .zero)
+        NSLog("[PixelRuler] input model begin at \(point)")
+    }
+
+    func update(to point: CGPoint) {
+        guard let startPoint else { return }
+        selectionRect = CGRect(
+            x: min(startPoint.x, point.x),
+            y: min(startPoint.y, point.y),
+            width: abs(point.x - startPoint.x),
+            height: abs(point.y - startPoint.y)
+        )
+    }
+
+    func finish(at point: CGPoint) {
+        update(to: point)
+        guard let rect = selectionRect, rect.width > 0, rect.height > 0 else {
+            startPoint = nil
+            selectionRect = nil
+            NSLog("[PixelRuler] input model ignored zero-size selection")
+            return
+        }
+
+        let measurement = "\(formatPixels(rect.width * displayScale)) × \(formatPixels(rect.height * displayScale)) px"
+        NSLog("[PixelRuler] input model completed \(measurement)")
+        onComplete(measurement)
+    }
+
+    func cancel() {
+        NSLog("[PixelRuler] input model cancelled")
+        onCancel()
+    }
+
+    private func formatPixels(_ pixels: CGFloat) -> String {
+        let rounded = (pixels * 10).rounded() / 10
+        if rounded.rounded() == rounded {
+            return String(Int(rounded))
+        }
+        return String(format: "%.1f", locale: Locale(identifier: "en_US_POSIX"), Double(rounded))
+    }
+}
+
+@MainActor
+private final class PixelRulerInputView: NSView {
+    private let model: PixelRulerInputModel
+    private let renderingView: NSHostingView<PixelRulerSelectionOverlay>
+    private var hasLoggedDrag = false
+    private var isCrosshairPushed = false
+
+    override var acceptsFirstResponder: Bool { true }
+    override var mouseDownCanMoveWindow: Bool { false }
+
+    init(frame: CGRect, model: PixelRulerInputModel) {
+        self.model = model
+        renderingView = NSHostingView(rootView: PixelRulerSelectionOverlay(model: model))
+        super.init(frame: frame)
+
+        renderingView.frame = bounds
+        renderingView.autoresizingMask = [.width, .height]
+        addSubview(renderingView)
+        updateTrackingAreas()
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        if window != nil {
+            pushCrosshair()
+        } else {
+            popCrosshair()
+        }
+        NSLog(
+            "[PixelRuler] input view attached window=\(String(describing: window)) " +
+                "frame=\(frame) bounds=\(bounds) windowFrame=\(String(describing: window?.frame)) " +
+                "key=\(window?.isKeyWindow ?? false)"
+        )
+    }
+
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool {
+        NSLog("[PixelRuler] acceptsFirstMouse")
+        return true
+    }
+
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        bounds.contains(point) ? self : nil
+    }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        for area in trackingAreas {
+            removeTrackingArea(area)
+        }
+        let area = NSTrackingArea(
+            rect: bounds,
+            options: [.activeAlways, .cursorUpdate, .mouseMoved, .mouseEnteredAndExited],
+            owner: self,
+            userInfo: nil
+        )
+        addTrackingArea(area)
+        discardCursorRects()
+        addCursorRect(bounds, cursor: .crosshair)
+        window?.invalidateCursorRects(for: self)
+    }
+
+    override func resetCursorRects() {
+        super.resetCursorRects()
+        NSLog("[PixelRuler] resetCursorRects bounds=\(bounds)")
+        addCursorRect(bounds, cursor: .crosshair)
+    }
+
+    override func cursorUpdate(with event: NSEvent) {
+        NSLog("[PixelRuler] cursorUpdate")
+        NSCursor.crosshair.set()
+    }
+
+    override func mouseMoved(with event: NSEvent) {
+        NSCursor.crosshair.set()
+    }
+
+    override func mouseEntered(with event: NSEvent) {
+        NSLog("[PixelRuler] mouseEntered")
+        NSCursor.crosshair.set()
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        hasLoggedDrag = false
+        NSLog("[PixelRuler] input mouseDown at \(selectionPoint(from: event))")
+        NSCursor.crosshair.set()
+        model.begin(at: selectionPoint(from: event))
+    }
+
+    override func mouseDragged(with event: NSEvent) {
+        if !hasLoggedDrag {
+            NSLog("[PixelRuler] input mouseDragged")
+            hasLoggedDrag = true
+        }
+        NSCursor.crosshair.set()
+        model.update(to: selectionPoint(from: event))
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        NSLog("[PixelRuler] input mouseUp at \(selectionPoint(from: event))")
+        popCrosshair()
+        model.finish(at: selectionPoint(from: event))
+    }
+
+    override func keyDown(with event: NSEvent) {
+        if event.keyCode == 53 {
+            popCrosshair()
+            model.cancel()
+        } else {
+            super.keyDown(with: event)
+        }
+    }
+
+    private func pushCrosshair() {
+        guard !isCrosshairPushed else { return }
+        NSCursor.crosshair.push()
+        NSCursor.crosshair.set()
+        isCrosshairPushed = true
+    }
+
+    private func popCrosshair() {
+        guard isCrosshairPushed else { return }
+        NSCursor.pop()
+        isCrosshairPushed = false
+    }
+
+    private func selectionPoint(from event: NSEvent) -> CGPoint {
+        let point = convert(event.locationInWindow, from: nil)
+        return CGPoint(x: point.x - bounds.minX, y: bounds.maxY - point.y)
+    }
+}
+
+private struct PixelRulerSelectionOverlay: View {
+    @ObservedObject var model: PixelRulerInputModel
 
     var body: some View {
         GeometryReader { geometry in
             ZStack(alignment: .topLeading) {
-                Color.black.opacity(0.015)
+                Color.clear
 
-                if let startPoint, let currentPoint {
-                    let rect = selectionRect(from: startPoint, to: currentPoint)
+                if let rect = model.selectionRect {
                     Rectangle()
-                        .fill(Color.accentColor.opacity(0.16))
-                        .overlay(Rectangle().stroke(.white, lineWidth: 1))
+                        .fill(Color.blue.opacity(0.10))
+                        .overlay(Rectangle().stroke(Color.blue, lineWidth: 1))
                         .frame(width: max(rect.width, 1), height: max(rect.height, 1))
                         .position(x: rect.midX, y: rect.midY)
 
-                    Text("\(pixelLength(rect.width, scale: pixelsPerPointX))x\(pixelLength(rect.height, scale: pixelsPerPointY))")
-                        .font(.system(.caption, design: .monospaced, weight: .bold))
+                    Text(measurement(for: rect))
+                        .font(.system(size: 12, weight: .bold, design: .rounded))
                         .foregroundStyle(.white)
-                        .padding(.horizontal, 7)
-                        .padding(.vertical, 4)
-                        .background(.black.opacity(0.88), in: Rectangle())
-                        .offset(x: rect.minX + 4, y: rect.minY + 4)
-                }
-
-                if let currentPoint, let magnifiedImage = magnifiedImage(at: currentPoint) {
-                    Image(decorative: magnifiedImage, scale: 1)
-                        .resizable()
-                        .interpolation(.none)
-                        .frame(width: 144, height: 144)
-                        .clipShape(RoundedRectangle(cornerRadius: 10))
-                        .overlay {
-                            Image(systemName: "plus")
-                                .font(.system(size: 16, weight: .bold))
-                                .foregroundStyle(.white)
-                                .shadow(color: .black, radius: 2)
-                        }
-                        .overlay(RoundedRectangle(cornerRadius: 10).stroke(.white, lineWidth: 2))
-                        .position(magnifierPosition(for: currentPoint, in: geometry.size))
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 5)
+                        .background(Color(red: 0.05, green: 0.30, blue: 0.68), in: RoundedRectangle(cornerRadius: 6))
+                        .fixedSize()
+                        .offset(
+                            x: min(max(rect.minX, 0), max(0, geometry.size.width - 180)),
+                            y: labelTop(for: rect, in: geometry.size)
+                        )
                 }
             }
-            .contentShape(Rectangle())
-            .gesture(
-                DragGesture(minimumDistance: 0)
-                    .onChanged { value in
-                        let point = clamped(value.location, to: geometry.size)
-                        if startPoint == nil {
-                            startPoint = clamped(value.startLocation, to: geometry.size)
-                        }
-                        currentPoint = point
-                    }
-                    .onEnded { value in
-                        let end = clamped(value.location, to: geometry.size)
-                        guard let startPoint else { return }
-                        let rect = selectionRect(from: startPoint, to: end)
-                        guard rect.width > 0, rect.height > 0 else {
-                            self.startPoint = nil
-                            currentPoint = nil
-                            return
-                        }
-                        onComplete(
-                            pixelLength(rect.width, scale: pixelsPerPointX),
-                            pixelLength(rect.height, scale: pixelsPerPointY)
-                        )
-                    }
-            )
-            .onExitCommand(perform: onCancel)
+            .frame(width: geometry.size.width, height: geometry.size.height)
         }
-        .frame(width: screenFrame.width, height: screenFrame.height)
     }
 
-    private func selectionRect(from start: CGPoint, to end: CGPoint) -> CGRect {
-        CGRect(
-            x: min(start.x, end.x),
-            y: min(start.y, end.y),
-            width: abs(end.x - start.x),
-            height: abs(end.y - start.y)
-        )
+    private func measurement(for rect: CGRect) -> String {
+        "\(formatPixels(rect.width * model.displayScale)) × \(formatPixels(rect.height * model.displayScale)) px"
     }
 
-    private func pixelLength(_ points: CGFloat, scale: CGFloat) -> Int {
-        max(1, Int((points * scale).rounded()))
+    private func formatPixels(_ pixels: CGFloat) -> String {
+        let rounded = (pixels * 10).rounded() / 10
+        if rounded.rounded() == rounded {
+            return String(Int(rounded))
+        }
+        return String(format: "%.1f", locale: Locale(identifier: "en_US_POSIX"), Double(rounded))
     }
 
-    private func clamped(_ point: CGPoint, to size: CGSize) -> CGPoint {
-        CGPoint(x: min(max(point.x, 0), size.width), y: min(max(point.y, 0), size.height))
-    }
-
-    private func magnifierPosition(for point: CGPoint, in size: CGSize) -> CGPoint {
-        CGPoint(
-            x: min(max(point.x + 96, 76), size.width - 76),
-            y: min(max(point.y - 96, 76), size.height - 76)
-        )
-    }
-
-    private func magnifiedImage(at point: CGPoint) -> CGImage? {
-        let cropSide: CGFloat = 40
-        let width = CGFloat(image.width)
-        let height = CGFloat(image.height)
-        let cropWidth = min(cropSide, width)
-        let cropHeight = min(cropSide, height)
-        let centerX = point.x * pixelsPerPointX
-        let centerY = point.y * pixelsPerPointY
-        let originX = min(max(centerX - cropWidth / 2, 0), width - cropWidth)
-        let originY = min(max(centerY - cropHeight / 2, 0), height - cropHeight)
-        return image.cropping(to: CGRect(x: originX, y: originY, width: cropWidth, height: cropHeight))
+    private func labelTop(for rect: CGRect, in size: CGSize) -> CGFloat {
+        if rect.minY >= 32 {
+            return rect.minY - 30
+        }
+        if rect.maxY + 32 <= size.height {
+            return rect.maxY + 2
+        }
+        return rect.minY + 2
     }
 }
 
@@ -225,9 +364,13 @@ struct PixelRulerView: View {
             if let measurement = service.measurement {
                 HStack(spacing: 12) {
                     Text(measurement)
-                        .font(.system(.title3, design: .monospaced, weight: .semibold))
+                        .font(.system(.title3, design: .rounded, weight: .semibold))
                     Spacer()
-                    Button(service.copied ? L10n.tr("Copied") : L10n.tr("Copy Dimensions"), systemImage: "document.on.document", action: service.copyMeasurement)
+                    Button(
+                        service.copied ? L10n.tr("Copied") : L10n.tr("Copy Dimensions"),
+                        systemImage: "document.on.document",
+                        action: service.copyMeasurement
+                    )
                         .buttonStyle(.bordered)
                 }
                 .padding(12)
