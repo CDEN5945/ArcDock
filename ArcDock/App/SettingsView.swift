@@ -201,7 +201,7 @@ private struct GeneralSettingsView: View {
                 .pickerStyle(.segmented)
             }
 
-            Section(L10n.tr("Dock Interaction")) {
+            Section(L10n.tr("Tool Panel Interaction")) {
                 Toggle(L10n.tr("Run an item after clicking to move to it"), isOn: $activateClickedItemAfterSnap)
             }
 
@@ -212,7 +212,7 @@ private struct GeneralSettingsView: View {
                 ))
             }
 
-            Section(L10n.tr("Dock Animation")) {
+            Section(L10n.tr("Tool Panel Animation")) {
                 LabeledContent(L10n.tr("Duration")) {
                     VStack(alignment: .trailing, spacing: 4) {
                         Text(L10n.format("%@ s", animationDuration.formatted(.number.precision(.fractionLength(2)))))

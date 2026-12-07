@@ -14,7 +14,7 @@ struct ToolPlaceholderView: View {
             Text(L10n.tr("This tool is not available yet."))
                 .font(.caption)
                 .foregroundStyle(.secondary)
-            Button(L10n.tr("Back to Dock"), action: close)
+            Button(L10n.tr("Back to Tool Panel"), action: close)
                 .buttonStyle(.bordered)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

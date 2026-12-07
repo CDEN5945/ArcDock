@@ -120,7 +120,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         item.button?.image = NSImage(systemSymbolName: "circle.circle", accessibilityDescription: "ArcDock")
 
         let menu = NSMenu()
-        menu.addItem(withTitle: L10n.tr("Show Circular Dock"), action: #selector(showPanel), keyEquivalent: "")
+        menu.addItem(withTitle: L10n.tr("Show Tool Panel"), action: #selector(showPanel), keyEquivalent: "")
         menu.addItem(withTitle: L10n.tr("Settings"), action: #selector(showSettings), keyEquivalent: ",")
         menu.addItem(.separator())
         menu.addItem(withTitle: L10n.tr("Quit ArcDock"), action: #selector(quit), keyEquivalent: "q")

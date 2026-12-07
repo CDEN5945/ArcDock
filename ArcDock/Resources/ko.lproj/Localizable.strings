@@ -1,6 +1,6 @@
 "Tool Unavailable" = "도구를 사용할 수 없음";
 "This tool is not available yet." = "이 도구는 아직 사용할 수 없습니다.";
-"Back to Dock" = "독으로 돌아가기";
+"Back to Tool Panel" = "도구 패널로 돌아가기";
 "Clipboard" = "클립보드";
 "Eyedropper" = "스포이드";
 "Screenshot" = "스크린샷";
@@ -8,7 +8,7 @@
 "Refresh clipboard contents" = "클립보드 내용 새로 고침";
 "Close" = "닫기";
 "Close Clipboard" = "클립보드 닫기";
-"Clipboard Is Empty" = "클립보드가 비어 있음";
+"Clipboard Is Empty" = "클립보드가 비어 있습니다.";
 "Copy text or an image, then refresh to view it here." = "텍스트 또는 이미지를 복사한 다음 새로 고침하여 여기에서 확인하세요.";
 "Choose a color anywhere on your screen." = "화면의 원하는 위치에서 색상을 선택하세요.";
 "Pick a Color" = "색상 선택";
@@ -33,7 +33,7 @@
 "ArcDock will stop running." = "ArcDock이 종료됩니다.";
 "Quit" = "종료";
 "Cancel" = "취소";
-"Show Circular Dock" = "원형 독 표시";
+"Show Tool Panel" = "도구 패널 표시";
 "Settings" = "설정";
 "Quit ArcDock" = "ArcDock 종료";
 "ArcDock Settings" = "ArcDock 설정";
@@ -46,12 +46,12 @@
 "Scroll & Rotation" = "스크롤 및 회전";
 "Keyboard Shortcuts" = "키보드 단축키";
 "Tools" = "도구";
-"Dock Interaction" = "독 상호 작용";
-"Run an item after clicking to move to it" = "항목을 이동한 후 항목 실행";
+"Tool Panel Interaction" = "도구 패널 상호 작용";
+"Run an item after clicking to move to it" = "미강조 아이템 클릭 시 실행";
 "Startup" = "시작";
 "Launch at login" = "로그인 시 실행";
-"Dock Animation" = "독 애니메이션";
-"Duration" = "시간";
+"Tool Panel Animation" = "도구 패널 애니메이션";
+"Duration" = "지속 시간";
 "Could Not Update Login Item" = "로그인 항목을 업데이트할 수 없음";
 "System Default" = "시스템 기본값";
 "Light" = "밝게";
@@ -64,7 +64,7 @@
 "Rotation Animation" = "회전 애니메이션";
 "Curve" = "곡선";
 "Linear" = "선형";
-"Ease In-Out" = "점진적";
+"Ease In-Out" = "이즈 인-아웃";
 "Spring" = "스프링";
 "Selected" = "선택됨";
 "Not selected" = "선택되지 않음";
