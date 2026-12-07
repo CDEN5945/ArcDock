@@ -10,7 +10,8 @@ struct ToolHost: View {
     private let tools: [any ToolProtocol] = [
         ColorPickerTool(),
         ScreenshotTool(),
-        ClipboardTool()
+        ClipboardTool(),
+        PixelRulerTool()
     ]
 
     var body: some View {

@@ -66,6 +66,9 @@ public struct CircularDockItem: Identifiable {
         case 3:
             title = "Clipboard"
             symbol = "clipboard"
+        case 4:
+            title = "Pixel Ruler"
+            symbol = "ruler"
         default:
             title = number
             symbol = "circle.fill"

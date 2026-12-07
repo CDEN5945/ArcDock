@@ -152,6 +152,7 @@ struct ContentView: View {
         case "1": return L10n.tr("Eyedropper")
         case "2": return L10n.tr("Screenshot")
         case "3": return L10n.tr("Clipboard")
+        case "4": return L10n.tr("Pixel Ruler")
         default: return item.title
         }
     }

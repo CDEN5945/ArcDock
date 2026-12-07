@@ -6,6 +6,13 @@ final class ArcDockTests: XCTestCase {
         XCTAssertEqual(ArcDockIdentity.displayName, "ArcDock")
     }
 
+    func testPixelRulerIsAvailableInDock() {
+        let pixelRuler = CircularDockItem.referenceItems.first { $0.id == "4" }
+
+        XCTAssertEqual(pixelRuler?.title, "Pixel Ruler")
+        XCTAssertEqual(pixelRuler?.symbol, "ruler")
+    }
+
     func testCircularDockReferenceGeometry() {
         let geometry = CircularDockGeometry(screenHeight: 1050)
         XCTAssertEqual(geometry.radius, 248, accuracy: 0.001)

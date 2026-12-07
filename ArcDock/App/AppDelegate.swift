@@ -471,6 +471,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             defer: false
         )
         window.title = L10n.tr("ArcDock Settings")
+        window.toolbarStyle = .expanded
         window.contentViewController = NSHostingController(rootView: SettingsView())
         window.isReleasedWhenClosed = false
         window.center()
