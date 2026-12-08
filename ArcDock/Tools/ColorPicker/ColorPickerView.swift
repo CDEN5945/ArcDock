@@ -21,7 +21,9 @@ struct ColorPickerView: View {
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
 
-            Button(L10n.tr("Pick a Color"), action: service.pickColor)
+            Button(L10n.tr("Pick a Color")) {
+                service.pickColor(setToolUIVisible: context.setToolUIVisible)
+            }
                 .buttonStyle(.borderedProminent)
 
             if let selectedColor = service.selectedColor, let hexValue = service.hexValue {

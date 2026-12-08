@@ -11,9 +11,11 @@ final class ColorPickerService: ObservableObject {
     @Published private(set) var history = UserDefaults.standard.stringArray(forKey: historyKey) ?? []
     @Published private(set) var hexValue: String?
 
-    func pickColor() {
+    func pickColor(setToolUIVisible: @escaping (Bool) -> Void) {
+        setToolUIVisible(false)
         NSColorSampler().show(selectionHandler: { [weak self] color in
             Task { @MainActor in
+                defer { setToolUIVisible(true) }
                 guard let color, let hexValue = Self.hexValue(for: color) else { return }
                 self?.selectedColor = color
                 self?.hexValue = hexValue

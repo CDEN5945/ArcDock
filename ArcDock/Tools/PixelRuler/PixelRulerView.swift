@@ -10,7 +10,11 @@ private final class PixelRulerService: ObservableObject {
 
     private var selectionPanel: NSPanel?
 
-    func beginSelection(setToolUIVisible: @escaping (Bool) -> Void) {
+    func beginSelection(
+        unit: PixelRulerUnit,
+        showsScale: Bool,
+        setToolUIVisible: @escaping (Bool) -> Void
+    ) {
         guard !isSelecting else { return }
         guard let screen = NSScreen.screens.first(where: { $0.frame.contains(NSEvent.mouseLocation) }) else {
             errorMessage = L10n.tr("Could Not Find Display for Pixel Ruler.")
@@ -36,6 +40,8 @@ private final class PixelRulerService: ObservableObject {
         panel.ignoresMouseEvents = false
         let inputModel = PixelRulerInputModel(
             displayScale: screen.backingScaleFactor,
+            unit: unit,
+            showsScale: showsScale,
             onComplete: { [weak self, weak panel] measurement in
                 panel?.orderOut(nil)
                 self?.selectionPanel = nil
@@ -89,13 +95,23 @@ private final class PixelRulerInputModel: ObservableObject {
     @Published private(set) var selectionRect: CGRect?
 
     let displayScale: CGFloat
+    let unit: PixelRulerUnit
+    let showsScale: Bool
     let onComplete: (String) -> Void
     let onCancel: () -> Void
 
     private var startPoint: CGPoint?
 
-    init(displayScale: CGFloat, onComplete: @escaping (String) -> Void, onCancel: @escaping () -> Void) {
+    init(
+        displayScale: CGFloat,
+        unit: PixelRulerUnit,
+        showsScale: Bool,
+        onComplete: @escaping (String) -> Void,
+        onCancel: @escaping () -> Void
+    ) {
         self.displayScale = displayScale
+        self.unit = unit
+        self.showsScale = showsScale
         self.onComplete = onComplete
         self.onCancel = onCancel
     }
@@ -125,9 +141,19 @@ private final class PixelRulerInputModel: ObservableObject {
             return
         }
 
-        let measurement = "\(formatPixels(rect.width * displayScale)) × \(formatPixels(rect.height * displayScale)) px"
+        let measurement = measurement(for: rect)
         NSLog("[PixelRuler] input model completed \(measurement)")
         onComplete(measurement)
+    }
+
+    func measurement(for rect: CGRect) -> String {
+        let multiplier = unit == .backingPixels ? displayScale : 1
+        let width = formatPixels(rect.width * multiplier)
+        let height = formatPixels(rect.height * multiplier)
+        let baseText = "\(width) × \(height) \(unit.suffix)"
+
+        guard showsScale, displayScale > 1 else { return baseText }
+        return "\(baseText) (@\(formatPixels(displayScale))x)"
     }
 
     func cancel() {
@@ -312,15 +338,7 @@ private struct PixelRulerSelectionOverlay: View {
     }
 
     private func measurement(for rect: CGRect) -> String {
-        "\(formatPixels(rect.width * model.displayScale)) × \(formatPixels(rect.height * model.displayScale)) px"
-    }
-
-    private func formatPixels(_ pixels: CGFloat) -> String {
-        let rounded = (pixels * 10).rounded() / 10
-        if rounded.rounded() == rounded {
-            return String(Int(rounded))
-        }
-        return String(format: "%.1f", locale: Locale(identifier: "en_US_POSIX"), Double(rounded))
+        model.measurement(for: rect)
     }
 
     private func labelTop(for rect: CGRect, in size: CGSize) -> CGFloat {
@@ -337,6 +355,8 @@ private struct PixelRulerSelectionOverlay: View {
 struct PixelRulerView: View {
     let context: ToolContext
     @AppStorage(LanguageSettings.key) private var language = LanguageSettings.current.rawValue
+    @AppStorage(PixelRulerSettings.unitKey) private var unit = PixelRulerSettings.defaultUnit
+    @AppStorage(PixelRulerSettings.showsScaleKey) private var showsScale = PixelRulerSettings.defaultShowsScale
     @StateObject private var service = PixelRulerService()
 
     var body: some View {
@@ -356,7 +376,11 @@ struct PixelRulerView: View {
                 .foregroundStyle(.secondary)
 
             Button(L10n.tr("Measure Area"), systemImage: "ruler") {
-                service.beginSelection(setToolUIVisible: context.setToolUIVisible)
+                service.beginSelection(
+                    unit: PixelRulerUnit(rawValue: unit) ?? .logicalPixels,
+                    showsScale: showsScale,
+                    setToolUIVisible: context.setToolUIVisible
+                )
             }
                 .buttonStyle(.borderedProminent)
                 .disabled(service.isSelecting)

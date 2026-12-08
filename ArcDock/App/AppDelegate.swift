@@ -32,7 +32,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             ScreenshotPreviewSettings.heightKey: ScreenshotPreviewSettings.defaultHeight,
             ScreenshotPreviewSettings.widthKey: ScreenshotPreviewSettings.defaultWidth,
             ClipboardPreviewSettings.heightKey: ClipboardPreviewSettings.defaultHeight,
-            ClipboardPreviewSettings.widthKey: ClipboardPreviewSettings.defaultWidth
+            ClipboardPreviewSettings.widthKey: ClipboardPreviewSettings.defaultWidth,
+            PixelRulerSettings.unitKey: PixelRulerSettings.defaultUnit,
+            PixelRulerSettings.showsScaleKey: PixelRulerSettings.defaultShowsScale
         ])
         AppearanceSettings.apply(UserDefaults.standard.string(forKey: AppearanceSettings.modeKey) ?? "system")
         observedLanguage = LanguageSettings.current.rawValue

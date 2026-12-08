@@ -36,6 +36,32 @@ enum ClipboardPreviewSettings {
     static let defaultWidth = 300.0
 }
 
+enum PixelRulerSettings {
+    static let unitKey = "pixelRulerUnit"
+    static let showsScaleKey = "pixelRulerShowsScale"
+    static let defaultUnit = PixelRulerUnit.logicalPixels.rawValue
+    static let defaultShowsScale = true
+}
+
+enum PixelRulerUnit: String {
+    case logicalPixels
+    case backingPixels
+
+    var titleKey: String {
+        switch self {
+        case .logicalPixels: "Logical Pixels (pt)"
+        case .backingPixels: "Backing Pixels (px)"
+        }
+    }
+
+    var suffix: String {
+        switch self {
+        case .logicalPixels: "pt"
+        case .backingPixels: "px"
+        }
+    }
+}
+
 enum ScrollSettings {
     static let sensitivityKey = "scrollSensitivity"
     static let reverseDirectionKey = "reverseRotationDirection"
@@ -282,6 +308,10 @@ private struct ToolSettingsView: View {
     private var clipboardPreviewHeight = ClipboardPreviewSettings.defaultHeight
     @AppStorage(ClipboardPreviewSettings.widthKey)
     private var clipboardPreviewWidth = ClipboardPreviewSettings.defaultWidth
+    @AppStorage(PixelRulerSettings.unitKey)
+    private var pixelRulerUnit = PixelRulerSettings.defaultUnit
+    @AppStorage(PixelRulerSettings.showsScaleKey)
+    private var pixelRulerShowsScale = PixelRulerSettings.defaultShowsScale
 
     var body: some View {
         Form {
@@ -332,6 +362,14 @@ private struct ToolSettingsView: View {
                         )
                     }
                 }
+            }
+            Section(L10n.tr("Pixel Ruler")) {
+                Picker(L10n.tr("Measurement Unit"), selection: $pixelRulerUnit) {
+                    ForEach([PixelRulerUnit.logicalPixels, .backingPixels], id: \.rawValue) { unit in
+                        Text(L10n.tr(unit.titleKey)).tag(unit.rawValue)
+                    }
+                }
+                Toggle(L10n.tr("Show Retina scale alongside measurement"), isOn: $pixelRulerShowsScale)
             }
         }
         .formStyle(.grouped)
