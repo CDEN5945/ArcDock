@@ -31,3 +31,11 @@ swift run ArcDock
 ```sh
 swift test
 ```
+
+## 새 도구 추가
+
+1. `ArcDock/Tools/<ToolName>/` 아래에 `ToolProtocol`을 구현한 도구 타입과 화면을 만든다.
+2. 도구를 `ToolRegistry.tools` 배열에 한 번 등록한다.
+3. 도구의 `id`가 도크 위치가 되며, `title`과 `symbol`이 도크에 표시된다.
+
+일반 도구는 기본 패널 크기 `380 × 300`을 사용한다. 미리보기나 전용 크기가 필요한 도구는 `DockPanelLayout.size`에 해당 도구의 크기 규칙을 추가한다.

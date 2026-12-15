@@ -18,7 +18,7 @@ final class DockScrollModel: ObservableObject {
     @Published private(set) var activeToolID: String?
     @Published private(set) var isSnapping = false
 
-    private let items = CircularDockItem.referenceItems
+    private let items = ToolRegistry.dockItems
     private var interaction: DockInteraction
     private var wheelAnimationVelocity = 0.0
     private var settleWorkItem: DispatchWorkItem?
@@ -35,7 +35,7 @@ final class DockScrollModel: ObservableObject {
     }
 
     init(pointerInEdge: Bool = false) {
-        interaction = DockInteraction(items: CircularDockItem.referenceItems.map {
+        interaction = DockInteraction(items: ToolRegistry.dockItems.map {
             DockSelectableItem(id: $0.id, angle: .pi - $0.angle)
         }, pointerInEdge: pointerInEdge)
         publishInteraction()

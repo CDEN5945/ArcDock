@@ -38,17 +38,23 @@ struct ContentView: View {
     var body: some View {
         let _ = language
         let activeTool = scrollModel.activeToolID
+        let panelSize = DockPanelLayout.size(
+            geometry: geometry,
+            toolID: activeTool,
+            screenshotPreviewVisible: hasScreenshotPreview,
+            clipboardPreviewVisible: hasClipboardPreview
+        )
         Group {
             if let activeTool,
-               let tool = CircularDockItem.referenceItems.first(where: { $0.id == activeTool }) {
+               let tool = ToolRegistry.tool(id: activeTool) {
                 ToolHost(
                     toolID: tool.id,
                     close: scrollModel.closeTool,
                     setToolUIVisible: onToolUIVisibilityChange,
                     setToolPreviewVisible: { isVisible in
-                        if tool.id == "2" {
+                        if tool.id == ToolRegistry.screenshotToolID {
                             hasScreenshotPreview = isVisible
-                        } else if tool.id == "3" {
+                        } else if tool.id == ToolRegistry.clipboardToolID {
                             hasClipboardPreview = isVisible
                         }
                     }
@@ -61,7 +67,7 @@ struct ContentView: View {
                         .frame(width: geometry.radius * 2, height: geometry.radius * 2)
                         .position(x: geometry.radius, y: geometry.radius)
 
-                    ForEach(CircularDockItem.referenceItems) { item in
+                    ForEach(ToolRegistry.dockItems) { item in
                         let isSelected = scrollModel.highlightedItemID == item.id
                         OrbitAnchorLayout(
                             geometry: geometry,
@@ -84,10 +90,7 @@ struct ContentView: View {
                 }
             }
         }
-        .frame(
-            width: activeTool == nil ? geometry.visibleDepth : (activeTool == "2" ? screenshotPreviewWidth : (activeTool == "3" ? clipboardPreviewWidth : 380)),
-            height: activeTool == nil ? geometry.radius * 2 : (activeTool == "2" && hasScreenshotPreview ? screenshotPreviewHeight + 250 : (activeTool == "3" && hasClipboardPreview ? clipboardPreviewHeight + 100 : 300))
-        )
+        .frame(width: panelSize.width, height: panelSize.height)
         .clipped()
         .onChange(of: reduceMotion) { scrollModel.setReduceMotion($0) }
         .onAppear { scrollModel.setReduceMotion(reduceMotion) }
@@ -95,40 +98,40 @@ struct ContentView: View {
             onToolPresentationChange(isActive)
         }
         .onChange(of: hasScreenshotPreview) { isVisible in
-            if activeTool == "2" {
+            if activeTool == ToolRegistry.screenshotToolID {
                 onToolPreviewChange(isVisible)
             }
         }
         .onChange(of: screenshotPreviewHeight) { _ in
-            if activeTool == "2" && hasScreenshotPreview {
+            if activeTool == ToolRegistry.screenshotToolID && hasScreenshotPreview {
                 onToolPreviewChange(true)
             }
         }
         .onChange(of: screenshotPreviewWidth) { _ in
-            if activeTool == "2" {
+            if activeTool == ToolRegistry.screenshotToolID {
                 onToolPreviewChange(hasScreenshotPreview)
             }
         }
         .onChange(of: hasClipboardPreview) { isVisible in
-            if activeTool == "3" {
+            if activeTool == ToolRegistry.clipboardToolID {
                 onToolPreviewChange(isVisible)
             }
         }
         .onChange(of: clipboardPreviewHeight) { _ in
-            if activeTool == "3" && hasClipboardPreview {
+            if activeTool == ToolRegistry.clipboardToolID && hasClipboardPreview {
                 onToolPreviewChange(true)
             }
         }
         .onChange(of: clipboardPreviewWidth) { _ in
-            if activeTool == "3" {
+            if activeTool == ToolRegistry.clipboardToolID {
                 onToolPreviewChange(hasClipboardPreview)
             }
         }
         .onChange(of: activeTool) { toolID in
-            if toolID != "2" {
+            if toolID != ToolRegistry.screenshotToolID {
                 hasScreenshotPreview = false
             }
-            if toolID != "3" {
+            if toolID != ToolRegistry.clipboardToolID {
                 hasClipboardPreview = false
             }
         }

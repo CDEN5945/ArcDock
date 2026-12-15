@@ -7,15 +7,8 @@ struct ToolHost: View {
     let setToolUIVisible: (Bool) -> Void
     let setToolPreviewVisible: (Bool) -> Void
 
-    private let tools: [any ToolProtocol] = [
-        ColorPickerTool(),
-        ScreenshotTool(),
-        ClipboardTool(),
-        PixelRulerTool()
-    ]
-
     var body: some View {
-        if let tool = tools.first(where: { $0.id == toolID }) {
+        if let tool = ToolRegistry.tool(id: toolID) {
             tool.makeView(context: ToolContext(
                 close: close,
                 setToolUIVisible: setToolUIVisible,

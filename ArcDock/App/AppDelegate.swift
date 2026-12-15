@@ -262,9 +262,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         if panel == nil {
             guard let dockScrollModel else { return }
-            let initialSize = dockScrollModel.activeToolID == nil
-                ? NSSize(width: geometry.visibleDepth, height: geometry.radius * 2)
-                : toolPanelSize(for: dockScrollModel.activeToolID)
+            let initialSize = DockPanelLayout.size(
+                geometry: geometry,
+                toolID: dockScrollModel.activeToolID
+            )
             let panel = NSPanel(
                 contentRect: NSRect(origin: .zero, size: initialSize),
                 styleMask: [.borderless, .nonactivatingPanel],
@@ -286,9 +287,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if dockScrollModel.interactionState == .hidden || dockScrollModel.interactionState == .hiding {
             dockScrollModel.present()
         }
-        let panelSize = dockScrollModel.activeToolID == nil
-            ? NSSize(width: geometry.visibleDepth, height: geometry.radius * 2)
-            : toolPanelSize(for: dockScrollModel.activeToolID)
+        let panelSize = DockPanelLayout.size(
+            geometry: geometry,
+            toolID: dockScrollModel.activeToolID
+        )
         panel.setContentSize(panelSize)
         (panel.contentView as? CircularDockHostingView)?.rootView = makeContentView(geometry: geometry, scrollModel: dockScrollModel)
         let targetOrigin = NSPoint(x: screen.frame.maxX - panelSize.width, y: screen.frame.midY - panelSize.height / 2)
@@ -323,19 +325,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @MainActor private func resizePanelForToolPreview(_ isVisible: Bool) {
         guard let panel, let screen = panel.screen ?? screenAtPointer(),
               let toolID = dockScrollModel?.activeToolID,
-              toolID == "2" || toolID == "3" else { return }
-        let size: NSSize
-        if toolID == "2" {
-            let previewHeight = UserDefaults.standard.double(forKey: ScreenshotPreviewSettings.heightKey)
-            let previewWidth = UserDefaults.standard.double(forKey: ScreenshotPreviewSettings.widthKey)
-            size = NSSize(width: previewWidth, height: isVisible ? previewHeight + 250 : 300)
-        } else {
-            let previewHeight = UserDefaults.standard.double(forKey: ClipboardPreviewSettings.heightKey)
-            let previewWidth = UserDefaults.standard.double(forKey: ClipboardPreviewSettings.widthKey)
-            size = NSSize(width: previewWidth, height: isVisible ? previewHeight + 100 : 300)
-        }
+              toolID == ToolRegistry.screenshotToolID
+                || toolID == ToolRegistry.clipboardToolID else { return }
+        let geometry = CircularDockGeometry(screenHeight: screen.frame.height)
+        let size = DockPanelLayout.size(
+            geometry: geometry,
+            toolID: toolID,
+            screenshotPreviewVisible: toolID == ToolRegistry.screenshotToolID && isVisible,
+            clipboardPreviewVisible: toolID == ToolRegistry.clipboardToolID && isVisible
+        )
         panel.setFrame(
-            NSRect(origin: NSPoint(x: screen.frame.maxX - size.width, y: screen.frame.midY - size.height / 2), size: size),
+            DockPanelLayout.frame(size: size, on: screen),
             display: true,
             animate: false
         )
@@ -353,23 +353,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @MainActor private func resizePanel(forTool isToolActive: Bool) {
         guard let panel, let screen = panel.screen ?? screenAtPointer() else { return }
         let geometry = CircularDockGeometry(screenHeight: screen.frame.height)
-        let size = isToolActive
-            ? toolPanelSize(for: dockScrollModel?.activeToolID)
-            : NSSize(width: geometry.visibleDepth, height: geometry.radius * 2)
-        let origin = NSPoint(x: screen.frame.maxX - size.width, y: screen.frame.midY - size.height / 2)
-        panel.setFrame(NSRect(origin: origin, size: size), display: true, animate: false)
-    }
-
-    private func toolPanelSize(for toolID: String?) -> NSSize {
-        let width: Double
-        if toolID == "2" {
-            width = UserDefaults.standard.double(forKey: ScreenshotPreviewSettings.widthKey)
-        } else if toolID == "3" {
-            width = UserDefaults.standard.double(forKey: ClipboardPreviewSettings.widthKey)
-        } else {
-            width = 380
-        }
-        return NSSize(width: width, height: 300)
+        let size = DockPanelLayout.size(
+            geometry: geometry,
+            toolID: isToolActive ? dockScrollModel?.activeToolID : nil
+        )
+        panel.setFrame(DockPanelLayout.frame(size: size, on: screen), display: true, animate: false)
     }
 
     private func screenAtPointer() -> NSScreen? {
@@ -380,18 +368,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func screenConfigurationChanged() {
         guard let panel, let screen = panel.screen ?? screenAtPointer() else { return }
         let geometry = CircularDockGeometry(screenHeight: screen.frame.height)
-        let size = dockScrollModel?.activeToolID == nil
-            ? NSSize(width: geometry.visibleDepth, height: geometry.radius * 2)
-            : toolPanelSize(for: dockScrollModel?.activeToolID)
+        let size = DockPanelLayout.size(
+            geometry: geometry,
+            toolID: dockScrollModel?.activeToolID
+        )
         if let dockScrollModel {
             (panel.contentView as? CircularDockHostingView)?.rootView = makeContentView(geometry: geometry, scrollModel: dockScrollModel)
         }
-        panel.setFrame(NSRect(
-            x: screen.frame.maxX - size.width,
-            y: screen.frame.midY - size.height / 2,
-            width: size.width,
-            height: size.height
-        ), display: true)
+        panel.setFrame(DockPanelLayout.frame(size: size, on: screen), display: true)
     }
 
     @MainActor @objc private func togglePanel() {
