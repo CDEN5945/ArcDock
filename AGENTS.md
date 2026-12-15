@@ -37,5 +37,5 @@ For multi-step tasks, state a brief plan:
 3. [Step] → verify: [check]
 Strong success criteria let you loop independently. Weak criteria ("make it work") require constant clarification.
 
-5. Important Part
+5. Important Part : 
 Before starting any task, always read `README.md`.
