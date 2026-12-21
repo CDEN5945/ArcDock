@@ -1,9 +1,14 @@
 import ArcDockCore
 
 enum ToolRegistry {
+    static let colorPickerToolID = "1"
     static let screenshotToolID = "2"
     static let clipboardToolID = "3"
     static let pixelRulerToolID = "4"
+    static let magnifierToolID = "5"
+    static let metronomeToolID = "6"
+    static let unitConverterToolID = "7"
+    static let screenAwakeToolID = "8"
 
     @MainActor
     static var tools: [any ToolProtocol] {
@@ -11,7 +16,11 @@ enum ToolRegistry {
             ColorPickerTool(),
             ScreenshotTool(),
             ClipboardTool(),
-            PixelRulerTool()
+            PixelRulerTool(),
+            MagnifierTool(),
+            MetronomeTool(),
+            UnitConverterTool(),
+            ScreenAwakeTool()
         ]
     }
 

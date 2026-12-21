@@ -15,7 +15,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var panel: NSPanel?
     private var settingsWindow: NSWindow?
     private var dockScrollModel: DockScrollModel?
-    private let dockAutoHideDelay: TimeInterval = 0.0
+    private let dockAutoHideDelay: TimeInterval = 0.8
     private var autoHideWorkItem: DispatchWorkItem?
     private var autoHideGeneration = 0
     private var visibilityAnimationGeneration = 0

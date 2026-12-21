@@ -1,0 +1,5 @@
+Implement Dock Auto Hide Setting
+Implement Magnifier, Metronome, Pixel Ruler, Screen Awake, Unit Converter
+Implement Keyboard Shortcut Setting
+
+

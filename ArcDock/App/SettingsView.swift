@@ -70,6 +70,9 @@ enum ScrollSettings {
     static let dockVisibilityAnimationDurationKey = "dockVisibilityAnimationDuration"
     static let activateClickedItemAfterSnapKey = "activateClickedItemAfterSnap"
 
+    static let defaultAutoHideDelay = 0.8
+    static let minimumAutoHideDelay = 0.0
+    static let maximumAutoHideDelay = 5.0
     static let defaultSensitivity = 0.6
     static let minimumSensitivity = 0.1
     static let maximumSensitivity = 2.0
@@ -229,6 +232,11 @@ private struct GeneralSettingsView: View {
 
             Section(L10n.tr("Tool Panel Interaction")) {
                 Toggle(L10n.tr("Run an item when clicking to select it"), isOn: $activateClickedItemAfterSnap)
+                LabeledContent(L10n.tr("Auto Hide Delay")) {
+                    VStack(alignment: .trailing, spacing: 10) {
+                        // Auto Hide Delay Setting
+                    }
+                }
             }
 
             Section(L10n.tr("Startup")) {
@@ -377,6 +385,16 @@ private struct ToolSettingsView: View {
     }
 }
 
+private struct KeyboardShortcutsSettingsView: View {
+    var body: some View {
+        Form {
+            Section(L10n.tr("Keyboard Shortcuts")) {
+                // Keyboard Shortcuts Setting
+            }
+        }
+    }
+}
+
 private struct ScrollRotationSettingsView: View {
     @AppStorage(ScrollSettings.sensitivityKey) private var sensitivity = ScrollSettings.defaultSensitivity
     @AppStorage(ScrollSettings.reverseDirectionKey) private var reverseDirection = false
@@ -397,7 +415,7 @@ private struct ScrollRotationSettingsView: View {
             }
 
             Section(L10n.tr("Rotation Animation")) {
-                Picker(L10n.tr("Curve"), selection: $animationCurve) {
+                Picker(L10n.tr("Animation Curve"), selection: $animationCurve) {
                     Text(L10n.tr("Linear")).tag("linear")
                     Text(L10n.tr("Ease In-Out")).tag("easeInOut")
                     Text(L10n.tr("Spring")).tag("spring")

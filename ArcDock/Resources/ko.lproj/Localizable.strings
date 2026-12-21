@@ -75,7 +75,7 @@
 "Sensitivity" = "민감도";
 "Reverse rotation direction" = "회전 방향 반전";
 "Rotation Animation" = "회전 애니메이션";
-"Curve" = "곡선";
+"Animation Curve" = "애니메이션 커브";
 "Linear" = "선형";
 "Ease In-Out" = "이즈 인-아웃";
 "Spring" = "스프링";
