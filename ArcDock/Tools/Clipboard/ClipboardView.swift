@@ -73,6 +73,6 @@ struct ClipboardView: View {
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
         .padding(12)
         .onAppear { context.setToolPreviewVisible(!service.isEmpty) }
-        .onChange(of: service.isEmpty) { context.setToolPreviewVisible(!$0) }
+        .onChange(of: service.isEmpty) { _, isEmpty in context.setToolPreviewVisible(!isEmpty) }
     }
 }

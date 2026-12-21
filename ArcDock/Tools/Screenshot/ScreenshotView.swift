@@ -110,7 +110,7 @@ struct ScreenshotView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
         .padding(12)
-        .onChange(of: service.image != nil) { context.setToolPreviewVisible($0) }
+        .onChange(of: service.image != nil) { _, hasImage in context.setToolPreviewVisible(hasImage) }
         .alert(L10n.tr("Screenshot Error"), isPresented: Binding(
             get: { service.errorMessage != nil },
             set: { if !$0 { service.errorMessage = nil } }

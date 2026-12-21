@@ -92,42 +92,42 @@ struct ContentView: View {
         }
         .frame(width: panelSize.width, height: panelSize.height)
         .clipped()
-        .onChange(of: reduceMotion) { scrollModel.setReduceMotion($0) }
+        .onChange(of: reduceMotion) { _, newValue in scrollModel.setReduceMotion(newValue) }
         .onAppear { scrollModel.setReduceMotion(reduceMotion) }
-        .onChange(of: activeTool != nil) { isActive in
+        .onChange(of: activeTool != nil) { _, isActive in
             onToolPresentationChange(isActive)
         }
-        .onChange(of: hasScreenshotPreview) { isVisible in
+        .onChange(of: hasScreenshotPreview) { _, isVisible in
             if activeTool == ToolRegistry.screenshotToolID {
                 onToolPreviewChange(isVisible)
             }
         }
-        .onChange(of: screenshotPreviewHeight) { _ in
+        .onChange(of: screenshotPreviewHeight) { _, _ in
             if activeTool == ToolRegistry.screenshotToolID && hasScreenshotPreview {
                 onToolPreviewChange(true)
             }
         }
-        .onChange(of: screenshotPreviewWidth) { _ in
+        .onChange(of: screenshotPreviewWidth) { _, _ in
             if activeTool == ToolRegistry.screenshotToolID {
                 onToolPreviewChange(hasScreenshotPreview)
             }
         }
-        .onChange(of: hasClipboardPreview) { isVisible in
+        .onChange(of: hasClipboardPreview) { _, isVisible in
             if activeTool == ToolRegistry.clipboardToolID {
                 onToolPreviewChange(isVisible)
             }
         }
-        .onChange(of: clipboardPreviewHeight) { _ in
+        .onChange(of: clipboardPreviewHeight) { _, _ in
             if activeTool == ToolRegistry.clipboardToolID && hasClipboardPreview {
                 onToolPreviewChange(true)
             }
         }
-        .onChange(of: clipboardPreviewWidth) { _ in
+        .onChange(of: clipboardPreviewWidth) { _, _ in
             if activeTool == ToolRegistry.clipboardToolID {
                 onToolPreviewChange(hasClipboardPreview)
             }
         }
-        .onChange(of: activeTool) { toolID in
+        .onChange(of: activeTool) { _, toolID in
             if toolID != ToolRegistry.screenshotToolID {
                 hasScreenshotPreview = false
             }

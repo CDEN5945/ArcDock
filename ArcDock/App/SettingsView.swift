@@ -1,6 +1,7 @@
 import SwiftUI
 import AppKit
 import ServiceManagement
+import Carbon
 
 enum AppearanceSettings {
     static let modeKey = "appearanceMode"
@@ -68,6 +69,7 @@ enum ScrollSettings {
     static let animationCurveKey = "rotationAnimationCurve"
     static let animationDurationKey = "rotationAnimationDuration"
     static let dockVisibilityAnimationDurationKey = "dockVisibilityAnimationDuration"
+    static let autoHideDelayKey = "autoHideDelay"
     static let activateClickedItemAfterSnapKey = "activateClickedItemAfterSnap"
 
     static let defaultAutoHideDelay = 0.8
@@ -108,9 +110,18 @@ enum ScrollSettings {
             animationCurveKey: "easeInOut",
             animationDurationKey: defaultAnimationDuration,
             dockVisibilityAnimationDurationKey: defaultDockVisibilityAnimationDuration,
+            autoHideDelayKey: defaultAutoHideDelay,
             activateClickedItemAfterSnapKey: false
         ])
     }
+}
+
+enum KeyboardShortcutSettings {
+    static let keyCodeKey = "togglePanelShortcutKeyCode"
+    static let modifiersKey = "togglePanelShortcutModifiers"
+    static let keyNameKey = "togglePanelShortcutKeyName"
+    static let defaultKeyCode = 49
+    static let defaultModifiers = Int(optionKey)
 }
 
 struct SettingsView: View {
@@ -167,9 +178,7 @@ struct SettingsView: View {
         case .tools:
             ToolSettingsView()
         case .keyboardShortcuts:
-            Text(L10n.tr("No settings available yet."))
-                .foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            KeyboardShortcutsSettingsView()
         case .scrollRotation:
             ScrollRotationSettingsView()
         case nil:
@@ -216,6 +225,8 @@ private struct GeneralSettingsView: View {
     private var animationDuration = ScrollSettings.defaultDockVisibilityAnimationDuration
     @AppStorage(ScrollSettings.activateClickedItemAfterSnapKey)
     private var activateClickedItemAfterSnap = false
+    @AppStorage(ScrollSettings.autoHideDelayKey)
+    private var autoHideDelay = ScrollSettings.defaultAutoHideDelay
     @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
     @State private var launchAtLoginError: String?
 
@@ -234,7 +245,13 @@ private struct GeneralSettingsView: View {
                 Toggle(L10n.tr("Run an item when clicking to select it"), isOn: $activateClickedItemAfterSnap)
                 LabeledContent(L10n.tr("Auto Hide Delay")) {
                     VStack(alignment: .trailing, spacing: 10) {
-                        // Auto Hide Delay Setting
+                        Text(L10n.format("%@ s", autoHideDelay.formatted(.number.precision(.fractionLength(1)))))
+                            .foregroundStyle(.secondary)
+                        Slider(
+                            value: $autoHideDelay,
+                            in: ScrollSettings.minimumAutoHideDelay...ScrollSettings.maximumAutoHideDelay,
+                            step: 0.1
+                        )
                     }
                 }
             }
@@ -303,7 +320,7 @@ private struct AppearanceSettingsView: View {
         .formStyle(.grouped)
         .padding(20)
         .onAppear { AppearanceSettings.apply(mode) }
-        .onChange(of: mode) { AppearanceSettings.apply($0) }
+        .onChange(of: mode) { _, newValue in AppearanceSettings.apply(newValue) }
     }
 }
 
@@ -386,12 +403,86 @@ private struct ToolSettingsView: View {
 }
 
 private struct KeyboardShortcutsSettingsView: View {
+    @AppStorage(KeyboardShortcutSettings.keyCodeKey) private var keyCode = KeyboardShortcutSettings.defaultKeyCode
+    @AppStorage(KeyboardShortcutSettings.modifiersKey) private var modifiers = KeyboardShortcutSettings.defaultModifiers
+    @AppStorage(KeyboardShortcutSettings.keyNameKey) private var keyName = "Space"
+    @State private var isRecording = false
+
     var body: some View {
         Form {
             Section(L10n.tr("Keyboard Shortcuts")) {
-                // Keyboard Shortcuts Setting
+                LabeledContent(L10n.tr("Show or hide tool panel")) {
+                    HStack {
+                        Text(isRecording ? L10n.tr("Press a shortcut…") : shortcutDescription)
+                            .frame(minWidth: 100, alignment: .trailing)
+                        Button(isRecording ? L10n.tr("Cancel") : L10n.tr("Record Shortcut")) {
+                            isRecording.toggle()
+                        }
+                    }
+                }
+                if isRecording {
+                    ShortcutRecorder(keyCode: $keyCode, modifiers: $modifiers, keyName: $keyName, isRecording: $isRecording)
+                        .frame(width: 1, height: 1)
+                }
             }
         }
+        .formStyle(.grouped)
+        .padding(20)
+    }
+
+    private var shortcutDescription: String {
+        var symbols = ""
+        if modifiers & Int(cmdKey) != 0 { symbols += "⌘" }
+        if modifiers & Int(optionKey) != 0 { symbols += "⌥" }
+        if modifiers & Int(controlKey) != 0 { symbols += "⌃" }
+        if modifiers & Int(shiftKey) != 0 { symbols += "⇧" }
+        return symbols + keyName
+    }
+}
+
+private struct ShortcutRecorder: NSViewRepresentable {
+    @Binding var keyCode: Int
+    @Binding var modifiers: Int
+    @Binding var keyName: String
+    @Binding var isRecording: Bool
+
+    func makeNSView(context: Context) -> ShortcutCaptureView {
+        let view = ShortcutCaptureView()
+        view.onShortcut = { code, flags, name in
+            keyCode = Int(code)
+            modifiers = flags
+            keyName = name
+            isRecording = false
+        }
+        DispatchQueue.main.async { view.window?.makeFirstResponder(view) }
+        return view
+    }
+
+    func updateNSView(_ view: ShortcutCaptureView, context: Context) {
+        view.onShortcut = { code, flags, name in
+            keyCode = Int(code)
+            modifiers = flags
+            keyName = name
+            isRecording = false
+        }
+        DispatchQueue.main.async { view.window?.makeFirstResponder(view) }
+    }
+}
+
+private final class ShortcutCaptureView: NSView {
+    var onShortcut: ((UInt16, Int, String) -> Void)?
+    override var acceptsFirstResponder: Bool { true }
+
+    override func keyDown(with event: NSEvent) {
+        let flags = event.modifierFlags.intersection([.command, .option, .control, .shift])
+        guard !flags.isEmpty else { return }
+        var carbonFlags = 0
+        if flags.contains(.command) { carbonFlags |= Int(cmdKey) }
+        if flags.contains(.option) { carbonFlags |= Int(optionKey) }
+        if flags.contains(.control) { carbonFlags |= Int(controlKey) }
+        if flags.contains(.shift) { carbonFlags |= Int(shiftKey) }
+        let name = event.keyCode == 49 ? "Space" : (event.charactersIgnoringModifiers?.uppercased() ?? "Key \(event.keyCode)")
+        onShortcut?(event.keyCode, carbonFlags, name)
     }
 }
 

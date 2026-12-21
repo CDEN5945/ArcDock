@@ -7,6 +7,6 @@ struct MagnifierTool: ToolProtocol {
     let symbol = "magnifyingglass"
 
     func makeView(context: ToolContext) -> AnyView {
-        AnyView(MagnifierView(context: context))
+        AnyView(MagnifierToolView(context: context))
     }
 }

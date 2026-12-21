@@ -15,7 +15,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var panel: NSPanel?
     private var settingsWindow: NSWindow?
     private var dockScrollModel: DockScrollModel?
-    private let dockAutoHideDelay: TimeInterval = 0.8
     private var autoHideWorkItem: DispatchWorkItem?
     private var autoHideGeneration = 0
     private var visibilityAnimationGeneration = 0
@@ -34,7 +33,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             ClipboardPreviewSettings.heightKey: ClipboardPreviewSettings.defaultHeight,
             ClipboardPreviewSettings.widthKey: ClipboardPreviewSettings.defaultWidth,
             PixelRulerSettings.unitKey: PixelRulerSettings.defaultUnit,
-            PixelRulerSettings.showsScaleKey: PixelRulerSettings.defaultShowsScale
+            PixelRulerSettings.showsScaleKey: PixelRulerSettings.defaultShowsScale,
+            KeyboardShortcutSettings.keyCodeKey: KeyboardShortcutSettings.defaultKeyCode,
+            KeyboardShortcutSettings.modifiersKey: KeyboardShortcutSettings.defaultModifiers
         ])
         AppearanceSettings.apply(UserDefaults.standard.string(forKey: AppearanceSettings.modeKey) ?? "system")
         observedLanguage = LanguageSettings.current.rawValue
@@ -46,6 +47,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             MainActor.assumeIsolated {
                 AppearanceSettings.apply(UserDefaults.standard.string(forKey: AppearanceSettings.modeKey) ?? "system")
                 guard let self else { return }
+                self.registerGlobalHotKey()
                 let language = LanguageSettings.current.rawValue
                 guard language != self.observedLanguage else { return }
                 self.observedLanguage = language
@@ -161,16 +163,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func registerGlobalHotKey() {
+        if let hotKeyRef { UnregisterEventHotKey(hotKeyRef) }
         var eventType = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
-        InstallEventHandler(GetApplicationEventTarget(), { _, _, userData in
-            guard let userData else { return noErr }
-            let appDelegate = Unmanaged<AppDelegate>.fromOpaque(userData).takeUnretainedValue()
-            DispatchQueue.main.async { appDelegate.togglePanel() }
-            return noErr
-        }, 1, &eventType, Unmanaged.passUnretained(self).toOpaque(), &hotKeyHandler)
-
         let identifier = EventHotKeyID(signature: OSType(0x4152444B), id: 1)
-        RegisterEventHotKey(UInt32(kVK_Space), UInt32(cmdKey | optionKey), identifier, GetApplicationEventTarget(), 0, &hotKeyRef)
+        if hotKeyHandler == nil {
+            InstallEventHandler(GetApplicationEventTarget(), { _, _, userData in
+                guard let userData else { return noErr }
+                let appDelegate = Unmanaged<AppDelegate>.fromOpaque(userData).takeUnretainedValue()
+                DispatchQueue.main.async { appDelegate.togglePanel() }
+                return noErr
+            }, 1, &eventType, Unmanaged.passUnretained(self).toOpaque(), &hotKeyHandler)
+        }
+        let keyCode = UserDefaults.standard.integer(forKey: KeyboardShortcutSettings.keyCodeKey)
+        let modifiers = UserDefaults.standard.integer(forKey: KeyboardShortcutSettings.modifiersKey)
+        RegisterEventHotKey(UInt32(keyCode), UInt32(modifiers), identifier, GetApplicationEventTarget(), 0, &hotKeyRef)
     }
 
     private func removeEventMonitors() {
@@ -226,7 +232,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self.hidePanelWithAnimation()
         }
         autoHideWorkItem = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + dockAutoHideDelay, execute: work)
+        DispatchQueue.main.asyncAfter(
+            deadline: .now() + UserDefaults.standard.double(forKey: ScrollSettings.autoHideDelayKey),
+            execute: work
+        )
     }
 
     @MainActor private func cancelAutoHide() {
@@ -266,13 +275,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 geometry: geometry,
                 toolID: dockScrollModel.activeToolID
             )
-            let panel = NSPanel(
+            let panel = DockPanel(
                 contentRect: NSRect(origin: .zero, size: initialSize),
                 styleMask: [.borderless, .nonactivatingPanel],
                 backing: .buffered,
                 defer: false
             )
             panel.level = .floating
+            panel.allowsKeyboardFocus = dockScrollModel.activeToolID != nil
             panel.isFloatingPanel = true
             panel.hidesOnDeactivate = false
             panel.isReleasedWhenClosed = false
@@ -284,6 +294,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         guard let panel, let dockScrollModel else { return }
+        (panel as? DockPanel)?.allowsKeyboardFocus = dockScrollModel.activeToolID != nil
         if dockScrollModel.interactionState == .hidden || dockScrollModel.interactionState == .hiding {
             dockScrollModel.present()
         }
@@ -352,6 +363,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @MainActor private func resizePanel(forTool isToolActive: Bool) {
         guard let panel, let screen = panel.screen ?? screenAtPointer() else { return }
+        (panel as? DockPanel)?.allowsKeyboardFocus = isToolActive
         let geometry = CircularDockGeometry(screenHeight: screen.frame.height)
         let size = DockPanelLayout.size(
             geometry: geometry,
@@ -466,4 +478,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.activate(ignoringOtherApps: true)
         window.makeKeyAndOrderFront(nil)
     }
+}
+
+@MainActor
+final class DockPanel: NSPanel {
+    var allowsKeyboardFocus = false
+
+    override var canBecomeKey: Bool { allowsKeyboardFocus }
 }

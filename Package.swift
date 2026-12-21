@@ -4,7 +4,7 @@ import PackageDescription
 let package = Package(
     name: "ArcDock",
     defaultLocalization: "en",
-    platforms: [.macOS(.v13)],
+    platforms: [.macOS(.v14)],
     products: [
         .executable(name: "ArcDock", targets: ["ArcDockApp"]),
         .library(name: "ArcDockCore", targets: ["ArcDockCore"])
