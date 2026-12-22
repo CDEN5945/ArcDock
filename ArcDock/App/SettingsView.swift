@@ -250,7 +250,6 @@ private struct GeneralSettingsView: View {
                         Slider(
                             value: $autoHideDelay,
                             in: ScrollSettings.minimumAutoHideDelay...ScrollSettings.maximumAutoHideDelay,
-                            step: 0.1
                         )
                     }
                 }

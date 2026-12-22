@@ -27,6 +27,8 @@ enum DockPanelLayout {
             return NSSize(width: width, height: height)
         case ToolRegistry.pixelRulerToolID:
             return NSSize(width: 400, height: 300)
+        case ToolRegistry.screenAwakeToolID:
+            return NSSize(width: 400, height: 100)
         default:
             return NSSize(width: 380, height: 300)
         }

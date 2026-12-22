@@ -87,7 +87,7 @@ struct MetronomeView: View {
 
     private func tapTempo() {
         let now = Date()
-        if let previous = tapTimes.last, now.timeIntervalSince(previous) > 2 {
+        if let previous = tapTimes.last, now.timeIntervalSince(previous) > 1 {
             tapTimes = []
         }
         tapTimes.append(now)
