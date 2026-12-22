@@ -45,16 +45,15 @@ struct ContentView: View {
             clipboardPreviewVisible: hasClipboardPreview
         )
         Group {
-            if let activeTool,
-               let tool = ToolRegistry.tool(id: activeTool) {
+            if let activeTool {
                 ToolHost(
-                    toolID: tool.id,
+                    toolID: activeTool,
                     close: scrollModel.closeTool,
                     setToolUIVisible: onToolUIVisibilityChange,
                     setToolPreviewVisible: { isVisible in
-                        if tool.id == ToolRegistry.screenshotToolID {
+                        if activeTool == ToolRegistry.screenshotToolID {
                             hasScreenshotPreview = isVisible
-                        } else if tool.id == ToolRegistry.clipboardToolID {
+                        } else if activeTool == ToolRegistry.clipboardToolID {
                             hasClipboardPreview = isVisible
                         }
                     }

@@ -3,14 +3,21 @@ import SwiftUI
 
 @MainActor
 private final class ScreenAwakeService: ObservableObject {
-    @Published var isOn = false {
-        didSet { updateActivity() }
+    static let shared = ScreenAwakeService()
+
+    @Published var isOn: Bool {
+        didSet {
+            UserDefaults.standard.set(isOn, forKey: Self.isOnKey)
+            updateActivity()
+        }
     }
 
+    private static let isOnKey = "screenAwakeIsOn"
     private var activity: NSObjectProtocol?
 
-    func stop() {
-        isOn = false
+    private init() {
+        isOn = UserDefaults.standard.bool(forKey: Self.isOnKey)
+        updateActivity()
     }
 
     private func updateActivity() {
@@ -29,7 +36,7 @@ private final class ScreenAwakeService: ObservableObject {
 
 struct ScreenAwakeView: View {
     let context: ToolContext
-    @StateObject private var service = ScreenAwakeService()
+    @ObservedObject private var service = ScreenAwakeService.shared
 
     var body: some View {
         VStack(spacing: 20) {
@@ -54,6 +61,5 @@ struct ScreenAwakeView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
         .padding(12)
-        .onDisappear { service.stop() }
     }
 }
