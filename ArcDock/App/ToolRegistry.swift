@@ -9,6 +9,10 @@ enum ToolRegistry {
     static let metronomeToolID = "6"
     static let unitConverterToolID = "7"
     static let screenAwakeToolID = "8"
+    static let fontDetectorToolID = "9"
+    static let QRMakerToolID = "10"
+    static let textCleanerToolID = "11"
+    static let image2TextToolID = "12"
 
     @MainActor
     static var tools: [any ToolProtocol] {
@@ -20,7 +24,11 @@ enum ToolRegistry {
             MagnifierTool(),
             MetronomeTool(),
             UnitConverterTool(),
-            ScreenAwakeTool()
+            ScreenAwakeTool(),
+            FontDetectorTool(),
+            QRMakerTool(),
+            TextCleanerTool(),
+            Image2TextTool()
         ]
     }
 

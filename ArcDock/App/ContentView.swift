@@ -159,6 +159,10 @@ struct ContentView: View {
         case "6": return L10n.tr("Metronome")
         case "7": return L10n.tr("Unit Converter")
         case "8": return L10n.tr("Screen Awake")
+        case "9": return L10n.tr("Font Detector")
+        case "10": return L10n.tr("QR Maker")
+        case "11": return L10n.tr("Text Cleaner")
+        case "12": return L10n.tr("Image2Text")
         default: return item.title
         }
     }

@@ -29,6 +29,9 @@ enum DockPanelLayout {
             return NSSize(width: 400, height: 300)
         case ToolRegistry.screenAwakeToolID:
             return NSSize(width: 400, height: 100)
+        case ToolRegistry.image2TextToolID:
+            let screen = NSScreen.main ?? NSScreen.screens.first
+            return NSSize(width: (screen?.frame.width ?? 1200) / 2, height: (screen?.frame.height ?? 800) / 2)
         default:
             return NSSize(width: 380, height: 300)
         }
