@@ -22,6 +22,7 @@ enum ToolRegistry {
     static let unixTimestampToolID = "15"
     static let quickNoteToolID = "16"
     static let passwordGeneratorToolID = "password-generator"
+    static let jsonFormatterToolID = "json-formatter"
 
     @MainActor
     static var tools: [any ToolProtocol] {
@@ -42,7 +43,8 @@ enum ToolRegistry {
             Base64ConverterTool(),
             UnixTimestampTool(),
             QuickNoteTool(),
-            PasswordGeneratorTool()
+            PasswordGeneratorTool(),
+            JSONFormatterTool()
         ]
     }
 

@@ -32,6 +32,8 @@ enum DockPanelLayout {
         case ToolRegistry.image2TextToolID:
             let screen = NSScreen.main ?? NSScreen.screens.first
             return NSSize(width: (screen?.frame.width ?? 1200) / 2, height: (screen?.frame.height ?? 800) / 2)
+        case ToolRegistry.jsonFormatterToolID:
+            return NSSize(width: 600, height: 300)
         default:
             return NSSize(width: 380, height: 300)
         }

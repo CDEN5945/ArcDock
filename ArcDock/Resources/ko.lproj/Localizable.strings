@@ -178,6 +178,16 @@
 "Unix Timestamp" = "유닉스 시간";
 "Quick Note" = "빠른 메모";
 "Password Generator" = "비밀번호 생성기";
+"JSON Formatter" = "JSON 포매터";
+"Indentation" = "들여쓰기";
+"2 Spaces" = "공백 2칸";
+"4 Spaces" = "공백 4칸";
+"Tab" = "탭";
+"Format" = "정렬";
+"Minify" = "압축";
+"Copy Result" = "결과 복사";
+"Copied" = "복사됨";
+"Invalid JSON at line %d, column %d." = "%d행 %d열에 잘못된 JSON이 있습니다.";
 "Generate a password" = "비밀번호를 생성하세요";
 "Length" = "길이";
 "Uppercase" = "대문자";
