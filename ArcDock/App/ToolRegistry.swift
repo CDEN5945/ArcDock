@@ -13,6 +13,10 @@ enum ToolRegistry {
     static let QRMakerToolID = "10"
     static let textCleanerToolID = "11"
     static let image2TextToolID = "12"
+    static let wifiInfoToolID = "13"
+    static let base64ConverterToolID = "14"
+    static let unixTimestampToolID = "15"
+    static let quickNoteToolID = "16"
 
     @MainActor
     static var tools: [any ToolProtocol] {
@@ -28,7 +32,11 @@ enum ToolRegistry {
             FontDetectorTool(),
             QRMakerTool(),
             TextCleanerTool(),
-            Image2TextTool()
+            Image2TextTool(),
+            WiFiInfoTool(),
+            Base64ConverterTool(),
+            UnixTimestampTool(),
+            QuickNoteTool()
         ]
     }
 
