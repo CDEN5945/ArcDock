@@ -2,6 +2,7 @@ import SwiftUI
 import AppKit
 import ServiceManagement
 import Carbon
+import ArcDockCore
 
 enum AppearanceSettings {
     static let modeKey = "appearanceMode"
@@ -177,6 +178,8 @@ struct SettingsView: View {
             AppearanceSettingsView()
         case .tools:
             ToolSettingsView()
+        case .toolList:
+            ToolListSettingsView()
         case .keyboardShortcuts:
             KeyboardShortcutsSettingsView()
         case .scrollRotation:
@@ -195,6 +198,7 @@ private enum SettingsCategory: String, CaseIterable, Identifiable {
     case scrollRotation
     case keyboardShortcuts
     case tools
+    case toolList
 
     var id: Self { self }
 
@@ -205,6 +209,7 @@ private enum SettingsCategory: String, CaseIterable, Identifiable {
         case .scrollRotation: L10n.tr("Scroll & Rotation")
         case .keyboardShortcuts: L10n.tr("Keyboard Shortcuts")
         case .tools: L10n.tr("Tools")
+        case .toolList: L10n.tr("Tool List")
         }
     }
 
@@ -215,7 +220,74 @@ private enum SettingsCategory: String, CaseIterable, Identifiable {
         case .scrollRotation: "arrow.up.arrow.down"
         case .keyboardShortcuts: "keyboard"
         case .tools: "square.grid.2x2"
+        case .toolList: "list.bullet"
         }
+    }
+}
+
+private struct ToolListSettingsView: View {
+    @State private var slotIDs = ToolRegistry.slotIDs
+
+    var body: some View {
+        List {
+            Section(L10n.tr("Tool Slots")) {
+                ForEach(0..<CircularDockGeometry.itemCount, id: \.self) { index in
+                    HStack(spacing: 12) {
+                        Text(String(index + 1))
+                            .foregroundStyle(.secondary)
+                            .frame(width: 24, alignment: .trailing)
+                        if let tool = ToolRegistry.tool(id: slotIDs[index]) {
+                            Label(tool.title, systemImage: tool.symbol)
+                        } else {
+                            Text(L10n.tr("(No Tool)"))
+                                .foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Button {
+                            slotIDs[index] = ""
+                            ToolRegistry.saveSlotIDs(slotIDs)
+                        } label: {
+                            Image(systemName: "minus")
+                                .frame(width: 36, height: 36)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.borderless)
+                        .disabled(slotIDs[index].isEmpty)
+                        .help(L10n.tr("Remove Tool"))
+                        .accessibilityLabel(L10n.tr("Remove Tool"))
+                    }
+                }
+                .onMove(perform: moveSlots)
+            }
+            Section(L10n.tr("Additional Tools")) {
+                ForEach(ToolRegistry.availableTools, id: \.id) { tool in
+                    HStack {
+                        Label(tool.title, systemImage: tool.symbol)
+                        Spacer()
+                        Button {
+                            guard let emptyIndex = slotIDs.firstIndex(where: \.isEmpty) else { return }
+                            slotIDs[emptyIndex] = tool.id
+                            ToolRegistry.saveSlotIDs(slotIDs)
+                        } label: {
+                            Image(systemName: "plus")
+                                .frame(width: 36, height: 36)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.borderless)
+                        .disabled(slotIDs.allSatisfy { !$0.isEmpty })
+                        .help(L10n.tr("Add Tool"))
+                        .accessibilityLabel(L10n.tr("Add Tool"))
+                    }
+                }
+            }
+        }
+        .listStyle(.inset)
+        .padding(20)
+    }
+
+    private func moveSlots(from source: IndexSet, to destination: Int) {
+        slotIDs.move(fromOffsets: source, toOffset: destination)
+        ToolRegistry.saveSlotIDs(slotIDs)
     }
 }
 

@@ -1,5 +1,5 @@
-"Tool Unavailable" = "도구를 사용할 수 없음";
-"This tool is not available yet." = "이 도구는 아직 사용할 수 없습니다.";
+"Tool Unavailable" = "툴을 이용할 수 없음";
+"This tool is not available yet." = "툴을 이용할 수 없습니다.";
 "Back to Tool Panel" = "도구 패널로 돌아가기";
 "Clipboard" = "클립보드";
 "Screen Awake" = "화면 켜짐 유지";
@@ -117,6 +117,12 @@
 "Press a shortcut…" = "단축키를 입력하세요…";
 "Record Shortcut" = "단축키 기록";
 "Tools" = "도구";
+"Tool List" = "목록";
+"Tool Slots" = "도구 슬롯";
+"Additional Tools" = "추가 도구";
+"(No Tool)" = "(도구 없음)";
+"Remove Tool" = "도구 빼기";
+"Add Tool" = "도구 추가";
 "Tool Panel Interaction" = "도구 패널 동작";
 "Image2Text" = "글자 추출기";
 "Choose an image" = "이미지 선택";
@@ -171,6 +177,16 @@
 "Invalid Base64 format." = "유효하지 않은 Base64 형식입니다.";
 "Unix Timestamp" = "유닉스 시간";
 "Quick Note" = "빠른 메모";
+"Password Generator" = "비밀번호 생성기";
+"Generate a password" = "비밀번호를 생성하세요";
+"Length" = "길이";
+"Uppercase" = "대문자";
+"Lowercase" = "소문자";
+"Numbers" = "숫자";
+"Symbols" = "특수문자";
+"Exclude ambiguous characters" = "혼동하기 쉬운 문자 제외";
+"Regenerate" = "재생성";
+"Copy" = "복사";
 "Copy All" = "전체 복사";
 "%@ characters · %@ lines" = "%@자 · %@줄";
 "Current Unix Timestamp" = "현재 유닉스 시간";

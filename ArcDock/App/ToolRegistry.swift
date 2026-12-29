@@ -1,6 +1,10 @@
+import Foundation
 import ArcDockCore
 
 enum ToolRegistry {
+    static let orderKey = "toolOrder"
+    static let slotIDsKey = "toolSlotIDs"
+    static let orderDidChange = Notification.Name("ArcDockToolOrderDidChange")
     static let colorPickerToolID = "1"
     static let screenshotToolID = "2"
     static let clipboardToolID = "3"
@@ -17,6 +21,7 @@ enum ToolRegistry {
     static let base64ConverterToolID = "14"
     static let unixTimestampToolID = "15"
     static let quickNoteToolID = "16"
+    static let passwordGeneratorToolID = "password-generator"
 
     @MainActor
     static var tools: [any ToolProtocol] {
@@ -36,30 +41,71 @@ enum ToolRegistry {
             WiFiInfoTool(),
             Base64ConverterTool(),
             UnixTimestampTool(),
-            QuickNoteTool()
+            QuickNoteTool(),
+            PasswordGeneratorTool()
         ]
     }
 
     @MainActor
+    static var orderedTools: [any ToolProtocol] {
+        let tools = tools
+        let savedIDs = UserDefaults.standard.stringArray(forKey: orderKey) ?? []
+        let byID = Dictionary(uniqueKeysWithValues: tools.map { ($0.id, $0) })
+        let ordered = savedIDs.compactMap { byID[$0] }
+        let includedIDs = Set(ordered.map(\.id))
+        return ordered + tools.filter { !includedIDs.contains($0.id) }
+    }
+
+    @MainActor
+    static var slotIDs: [String] {
+        let tools = tools
+        let toolIDs = Set(tools.map(\.id))
+        guard let savedIDs = UserDefaults.standard.stringArray(forKey: slotIDsKey) else {
+            return Array(orderedTools.prefix(CircularDockGeometry.itemCount).map(\.id))
+                + Array(repeating: "", count: max(0, CircularDockGeometry.itemCount - tools.count))
+        }
+
+        var seen = Set<String>()
+        return (0..<CircularDockGeometry.itemCount).map { index in
+            guard savedIDs.indices.contains(index) else { return "" }
+            let id = savedIDs[index]
+            guard !id.isEmpty, toolIDs.contains(id), seen.insert(id).inserted else { return "" }
+            return id
+        }
+    }
+
+    @MainActor
+    static var availableTools: [any ToolProtocol] {
+        let assignedIDs = Set(slotIDs.filter { !$0.isEmpty })
+        return orderedTools.filter { !assignedIDs.contains($0.id) }
+    }
+
+    @MainActor
+    static func saveSlotIDs(_ ids: [String]) {
+        var seen = Set<String>()
+        let toolIDs = Set(tools.map(\.id))
+        let normalized = (0..<CircularDockGeometry.itemCount).map { index in
+            guard ids.indices.contains(index) else { return "" }
+            let id = ids[index]
+            guard !id.isEmpty, toolIDs.contains(id), seen.insert(id).inserted else { return "" }
+            return id
+        }
+        UserDefaults.standard.set(normalized, forKey: slotIDsKey)
+        NotificationCenter.default.post(name: orderDidChange, object: nil)
+    }
+
+    @MainActor
     static var dockItems: [CircularDockItem] {
-        (1...CircularDockGeometry.itemCount).map { index in
-            let id = String(index)
-            let angle = .pi - Double(index - 1) * CircularDockGeometry.itemStepAngle
-            if let tool = tools.first(where: { $0.id == id }) {
-                return CircularDockItem(
-                    id: tool.id,
-                    title: tool.title,
-                    symbol: tool.symbol,
-                    angle: angle,
-                    isSelected: index == 1
-                )
-            }
+        let toolsByID = Dictionary(uniqueKeysWithValues: tools.map { ($0.id, $0) })
+        return slotIDs.enumerated().map { index, id in
+            let angle = .pi - Double(index) * CircularDockGeometry.itemStepAngle
+            let tool = toolsByID[id]
             return CircularDockItem(
-                id: id,
-                title: id,
-                symbol: "circle.fill",
+                id: id.isEmpty ? "empty-slot-\(index + 1)" : id,
+                title: tool?.title ?? L10n.tr("(No Tool)"),
+                symbol: tool?.symbol ?? "circle.dashed",
                 angle: angle,
-                isSelected: index == 1
+                isSelected: index == 0
             )
         }
     }
