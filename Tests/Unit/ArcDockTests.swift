@@ -118,7 +118,7 @@ final class ArcDockTests: XCTestCase {
     func testSnappingPointerHoverDoesNotCancelButScrollDoes() {
         var dock = makeDock()
         present(&dock)
-        dock.handle(.click("b", displayedAngle: 0))
+        dock.handle(.click("b", displayedAngle: 0, activateAfterSnap: true))
         XCTAssertEqual(dock.state, .snapping)
 
         dock.handle(.hover("c"))

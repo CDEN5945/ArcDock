@@ -103,111 +103,23 @@ public struct DockInteraction {
         case .displayedAngleChanged(let angle):
             rotationAngle = angle
         case .scroll(let delta, let displayedAngle):
-            guard state == .dockIdle || state == .browsing || state == .snapping else { return }
-            if state == .snapping { pendingActivationItemID = nil }
-            rotationAngle = displayedAngle + delta
-            candidateItemID = nearestEnabledItem(to: rotationAngle)?.id
-            snapTargetItemID = nil
-            state = .browsing
+            handleScroll(delta: delta, displayedAngle: displayedAngle)
         case .scrollSettled:
             guard state == .browsing else { return }
             startSnap(to: nearestEnabledItem(to: rotationAngle)?.id, activation: nil)
         case .click(let id, let displayedAngle, let activateAfterSnap):
-            guard let item = item(id), item.isEnabled else { isActivationAvailable = false; return }
-            isActivationAvailable = true
-            let highlightedItemID = state == .browsing || state == .snapping
-                ? candidateItemID ?? snapTargetItemID
-                : selectedItemID
-            let activation = id == highlightedItemID || activateAfterSnap ? id : nil
-            switch state {
-            case .dockIdle:
-                if id == highlightedItemID { activate(id) }
-                else {
-                    rotationAngle = displayedAngle
-                    startSnap(to: id, activation: activateAfterSnap ? id : nil)
-                }
-            case .browsing, .snapping:
-                rotationAngle = displayedAngle
-                startSnap(to: id, activation: activation)
-            default: break
-            }
+            handleClick(id, displayedAngle: displayedAngle, activateAfterSnap: activateAfterSnap)
         case .confirm(let displayedAngle):
-            switch state {
-            case .dockIdle:
-                if let selectedItemID, item(selectedItemID)?.isEnabled == true { activate(selectedItemID) }
-            case .browsing:
-                let target = nearestEnabledItem(to: displayedAngle)?.id
-                guard let target else { return }
-                rotationAngle = displayedAngle
-                startSnap(to: target, activation: target)
-            case .snapping:
-                guard let target = snapTargetItemID, item(target)?.isEnabled == true else { return }
-                pendingActivationItemID = target
-            default: break
-            }
+            handleConfirm(displayedAngle: displayedAngle)
         case .showAnimationCompleted:
-            guard state == .appearing else { return }
-            if appearanceReason == .toolReturn {
-                state = .dockIdle
-                consumeRestoreContext()
-            } else if appearanceReason == .visibilityReversal, let context = preHidePresentationContext {
-                switch context.presentation {
-                case .circularDock:
-                    rotationAngle = context.rotationAngle
-                    selectedItemID = context.selectedItemID
-                    if context.restorePolicy == .snapToNearestAtRestoredAngle {
-                        startSnap(to: nearestEnabledItem(to: rotationAngle)?.id, activation: nil)
-                    } else { state = .dockIdle; consumeRestoreContext() }
-                case .toolUI(let toolID, _):
-                    guard item(toolID)?.isEnabled == true else {
-                        activeToolID = nil
-                        state = .dockIdle
-                        consumeRestoreContext()
-                        return
-                    }
-                    activeToolID = toolID
-                    state = .toolActive
-                    consumeRestoreContext()
-                }
-            } else { state = .dockIdle }
+            handleShowAnimationCompleted()
         case .hideAnimationCompleted:
             guard state == .hiding else { return }
             state = .hidden
         case .snapAnimationCompleted:
-            guard state == .snapping, let target = snapTargetItemID else { return }
-            selectedItemID = target
-            rotationAngle = angleForItem(target)
-            snapTargetItemID = nil
-            candidateItemID = nil
-            if let activation = pendingActivationItemID, activation == target, item(activation)?.isEnabled == true {
-                pendingActivationItemID = nil
-                activate(activation)
-            } else {
-                pendingActivationItemID = nil
-                state = .dockIdle
-                if appearanceReason == .visibilityReversal { consumeRestoreContext() }
-            }
+            handleSnapAnimationCompleted()
         case .globalToggle(let pointerInEdge, let displayedAngle):
-            switch state {
-            case .hidden, .triggerPending: beginAppearing()
-            case .hiding: beginAppearing()
-            case .appearing:
-                if appearanceReason == .toolReturn { recordDockContext() }
-                state = .hiding
-                edgeTriggerArmed = !pointerInEdge
-                clearTransientInput()
-            case .dockIdle, .browsing, .snapping, .toolActive:
-                if state == .dockIdle { recordDockContext() }
-                else if state == .browsing || state == .snapping {
-                    rotationAngle = displayedAngle
-                    preHidePresentationContext = DockPresentationContext(presentation: .circularDock, rotationAngle: displayedAngle, selectedItemID: selectedItemID, restorePolicy: .snapToNearestAtRestoredAngle)
-                } else if let activeToolID {
-                    preHidePresentationContext = DockPresentationContext(presentation: .toolUI(toolID: activeToolID, sessionID: nil), rotationAngle: rotationAngle, selectedItemID: selectedItemID, restorePolicy: .preserveSelection)
-                }
-                state = .hiding
-                edgeTriggerArmed = !pointerInEdge
-                clearTransientInput()
-            }
+            handleGlobalToggle(pointerInEdge: pointerInEdge, displayedAngle: displayedAngle)
         case .closeTool:
             guard state == .toolActive, let activeToolID else { return }
             selectedItemID = activeToolID
@@ -215,21 +127,191 @@ public struct DockInteraction {
             appearanceReason = .toolReturn
             state = .appearing
         case .uiExit(let displayedAngle):
-            guard state == .dockIdle || state == .browsing || state == .snapping else { return }
-            rotationAngle = displayedAngle
-            if state == .browsing || state == .snapping {
-                preHidePresentationContext = DockPresentationContext(
-                    presentation: .circularDock,
-                    rotationAngle: displayedAngle,
-                    selectedItemID: selectedItemID,
-                    restorePolicy: .snapToNearestAtRestoredAngle
-                )
-            } else {
-                recordDockContext()
-            }
-            clearTransientInput()
-            state = .hiding
+            handleUIExit(displayedAngle: displayedAngle)
         }
+    }
+
+    private var isBrowsingOrSnapping: Bool {
+        state == .browsing || state == .snapping
+    }
+
+    private mutating func handleScroll(delta: Double, displayedAngle: Double) {
+        guard state == .dockIdle || isBrowsingOrSnapping else { return }
+        if state == .snapping { pendingActivationItemID = nil }
+        rotationAngle = displayedAngle + delta
+        candidateItemID = nearestEnabledItem(to: rotationAngle)?.id
+        snapTargetItemID = nil
+        state = .browsing
+    }
+
+    private mutating func handleClick(_ id: String, displayedAngle: Double, activateAfterSnap: Bool) {
+        guard let item = item(id), item.isEnabled else {
+            isActivationAvailable = false
+            return
+        }
+        isActivationAvailable = true
+
+        let highlightedItemID = isBrowsingOrSnapping
+            ? candidateItemID ?? snapTargetItemID
+            : selectedItemID
+        let activation = id == highlightedItemID || activateAfterSnap ? id : nil
+
+        switch state {
+        case .dockIdle:
+            guard id != highlightedItemID else {
+                activate(id)
+                return
+            }
+            rotationAngle = displayedAngle
+            startSnap(to: id, activation: activateAfterSnap ? id : nil)
+        case .browsing, .snapping:
+            rotationAngle = displayedAngle
+            startSnap(to: id, activation: activation)
+        default:
+            return
+        }
+    }
+
+    private mutating func handleConfirm(displayedAngle: Double) {
+        switch state {
+        case .dockIdle:
+            if let selectedItemID, item(selectedItemID)?.isEnabled == true {
+                activate(selectedItemID)
+            }
+        case .browsing:
+            guard let target = nearestEnabledItem(to: displayedAngle)?.id else { return }
+            rotationAngle = displayedAngle
+            startSnap(to: target, activation: target)
+        case .snapping:
+            guard let target = snapTargetItemID, item(target)?.isEnabled == true else { return }
+            pendingActivationItemID = target
+        default:
+            return
+        }
+    }
+
+    private mutating func handleShowAnimationCompleted() {
+        guard state == .appearing else { return }
+
+        switch appearanceReason {
+        case .initialPresentation:
+            state = .dockIdle
+        case .toolReturn:
+            state = .dockIdle
+            consumeRestoreContext()
+        case .visibilityReversal:
+            restorePreHidePresentation()
+        }
+    }
+
+    private mutating func restorePreHidePresentation() {
+        guard let context = preHidePresentationContext else {
+            state = .dockIdle
+            return
+        }
+
+        switch context.presentation {
+        case .circularDock:
+            rotationAngle = context.rotationAngle
+            selectedItemID = context.selectedItemID
+            guard context.restorePolicy == .snapToNearestAtRestoredAngle else {
+                state = .dockIdle
+                consumeRestoreContext()
+                return
+            }
+            startSnap(to: nearestEnabledItem(to: rotationAngle)?.id, activation: nil)
+        case .toolUI(let toolID, _):
+            guard item(toolID)?.isEnabled == true else {
+                activeToolID = nil
+                state = .dockIdle
+                consumeRestoreContext()
+                return
+            }
+            activeToolID = toolID
+            state = .toolActive
+            consumeRestoreContext()
+        }
+    }
+
+    private mutating func handleSnapAnimationCompleted() {
+        guard state == .snapping, let target = snapTargetItemID else { return }
+        selectedItemID = target
+        rotationAngle = angleForItem(target)
+        snapTargetItemID = nil
+        candidateItemID = nil
+
+        if let activation = pendingActivationItemID,
+           activation == target,
+           item(activation)?.isEnabled == true {
+            pendingActivationItemID = nil
+            activate(activation)
+            return
+        }
+
+        pendingActivationItemID = nil
+        state = .dockIdle
+        if appearanceReason == .visibilityReversal { consumeRestoreContext() }
+    }
+
+    private mutating func handleGlobalToggle(pointerInEdge: Bool, displayedAngle: Double) {
+        switch state {
+        case .hidden, .triggerPending, .hiding:
+            beginAppearing()
+        case .appearing:
+            if appearanceReason == .toolReturn { recordDockContext() }
+            beginHiding(pointerInEdge: pointerInEdge)
+        case .dockIdle, .browsing, .snapping, .toolActive:
+            recordPresentationBeforeHiding(displayedAngle: displayedAngle)
+            beginHiding(pointerInEdge: pointerInEdge)
+        }
+    }
+
+    private mutating func recordPresentationBeforeHiding(displayedAngle: Double) {
+        switch state {
+        case .dockIdle:
+            recordDockContext()
+        case .browsing, .snapping:
+            rotationAngle = displayedAngle
+            preHidePresentationContext = DockPresentationContext(
+                presentation: .circularDock,
+                rotationAngle: displayedAngle,
+                selectedItemID: selectedItemID,
+                restorePolicy: .snapToNearestAtRestoredAngle
+            )
+        case .toolActive:
+            guard let activeToolID else { return }
+            preHidePresentationContext = DockPresentationContext(
+                presentation: .toolUI(toolID: activeToolID, sessionID: nil),
+                rotationAngle: rotationAngle,
+                selectedItemID: selectedItemID,
+                restorePolicy: .preserveSelection
+            )
+        default:
+            return
+        }
+    }
+
+    private mutating func beginHiding(pointerInEdge: Bool) {
+        state = .hiding
+        edgeTriggerArmed = !pointerInEdge
+        clearTransientInput()
+    }
+
+    private mutating func handleUIExit(displayedAngle: Double) {
+        guard state == .dockIdle || isBrowsingOrSnapping else { return }
+        rotationAngle = displayedAngle
+        if isBrowsingOrSnapping {
+            preHidePresentationContext = DockPresentationContext(
+                presentation: .circularDock,
+                rotationAngle: displayedAngle,
+                selectedItemID: selectedItemID,
+                restorePolicy: .snapToNearestAtRestoredAngle
+            )
+        } else {
+            recordDockContext()
+        }
+        clearTransientInput()
+        state = .hiding
     }
 
     public static func shortestAngleDelta(from previous: Double, to current: Double) -> Double {
