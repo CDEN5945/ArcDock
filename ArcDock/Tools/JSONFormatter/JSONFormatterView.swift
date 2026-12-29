@@ -123,10 +123,16 @@ private struct JSONLexicalFormatter {
         case "\"": return try stringToken()
         default:
             let start = index
-            while index < characters.count && ![",", "]", "}"].contains(characters[index]) && !Self.isWhitespace(characters[index]) { index += 1 }
+            while index < characters.count,
+                  characters[index] != ",",
+                  characters[index] != "]",
+                  characters[index] != "}",
+                  !Self.isWhitespace(characters[index]) {
+                index += 1
+            }
             guard index > start else { throw FormatError(index: index) }
             let token = String(characters[start..<index])
-            guard token == "true" || token == "false" || token == "null" || Self.isNumber(token) else {
+            guard token == "true" || token == "false" || token == "null" || Self.isNumber(characters, in: start..<index) else {
                 throw FormatError(index: start)
             }
             return token
@@ -217,32 +223,32 @@ private struct JSONLexicalFormatter {
         ("0"..."9").contains(character)
     }
 
-    private static func isNumber(_ token: String) -> Bool {
-        let characters = Array(token)
-        var index = 0
-        if characters.first == "-" { index += 1 }
-        guard index < characters.count else { return false }
+    private static func isNumber(_ characters: [Character], in range: Range<Int>) -> Bool {
+        var index = range.lowerBound
+        let endIndex = range.upperBound
+        if index < endIndex && characters[index] == "-" { index += 1 }
+        guard index < endIndex else { return false }
         if characters[index] == "0" {
             index += 1
-            if index < characters.count && Self.isDigit(characters[index]) { return false }
+            if index < endIndex && Self.isDigit(characters[index]) { return false }
         } else {
             guard ("1"..."9").contains(characters[index]) else { return false }
-            while index < characters.count && Self.isDigit(characters[index]) { index += 1 }
+            while index < endIndex && Self.isDigit(characters[index]) { index += 1 }
         }
-        if index < characters.count && characters[index] == "." {
+        if index < endIndex && characters[index] == "." {
             index += 1
             let start = index
-            while index < characters.count && Self.isDigit(characters[index]) { index += 1 }
+            while index < endIndex && Self.isDigit(characters[index]) { index += 1 }
             guard index > start else { return false }
         }
-        if index < characters.count && (characters[index] == "e" || characters[index] == "E") {
+        if index < endIndex && (characters[index] == "e" || characters[index] == "E") {
             index += 1
-            if index < characters.count && (characters[index] == "+" || characters[index] == "-") { index += 1 }
+            if index < endIndex && (characters[index] == "+" || characters[index] == "-") { index += 1 }
             let start = index
-            while index < characters.count && Self.isDigit(characters[index]) { index += 1 }
+            while index < endIndex && Self.isDigit(characters[index]) { index += 1 }
             guard index > start else { return false }
         }
-        return index == characters.count
+        return index == endIndex
     }
 
     struct FormatError: Error {

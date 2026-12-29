@@ -35,7 +35,7 @@ enum DockPanelLayout {
         case ToolRegistry.jsonFormatterToolID:
             return NSSize(width: 600, height: 300)
         default:
-            return NSSize(width: 380, height: 300)
+            return NSSize(width: 380, height: 400)
         }
     }
 
